@@ -5,7 +5,7 @@ const studies = [
   {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen gravity','Restore gravity'], modes:['Normal gravity','Stronger gravity']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
-  {slug:'echo', name:'Experience', type:'Wave plane', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
+  {slug:'echo', name:'Experience', type:'Wave field', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Harmonize','Release'], modes:['Free waves','Harmonic']},
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
 ];
 let angle=0, pitch=0, drag=null;

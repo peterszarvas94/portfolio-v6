@@ -66,16 +66,21 @@ export function chip([a,b,r,light],i,t,alternate){
   return [x*Math.cos(yaw)+z*Math.sin(yaw),depth*.47+height*.88,depth*.88-height*.47,light*.4];
 }
 
-export function waveform(grain,i,t,alternate){
-  const x=((i%85)/84-.5)*2.8;
-  const z=(Math.floor(i/85)/79-.5)*2.35;
-  // Crossing swells raise the mesh itself. Their crests reinforce and
-  // separate as the two wave trains travel at different speeds.
-  const frequency=alternate?1.55:1;
-  const swell=Math.sin((3.8*x+1.7*z)*frequency-.86*t+.62*Math.sin(2*z-.24*t));
-  const cross=Math.sin((3.1*z-1.6*x)*frequency-.61*t);
-  const ripple=Math.cos(5.5*z+2.6*x+.72*t);
-  const height=.26*swell+.19*cross+.055*ripple;
+export function waveform([a,b],i,t,harmonized){
+  // Give each dot a cell so it can settle into order without crossing the field.
+  const column=i%85, row=Math.floor(i/85);
+  const x=((column+(harmonized?.5:a/tau))/85-.5)*2.8;
+  const z=((row+(harmonized?.5:b/tau))/80-.5)*2.35;
+  let height;
+  if(harmonized){
+    height=.32*Math.sin(6*x-t);
+  }else{
+    const drift=Math.sin(2.1*z+.87*x-.29*t)+.55*Math.cos(2.8*x-1.4*z+.18*t);
+    const swell=Math.sin(3.8*x+1.7*z-.86*t+1.35*drift);
+    const cross=Math.sin(3.1*z-1.6*x-.61*t-.79*drift);
+    const ripple=Math.cos(6.7*z+3.6*x+.72*t+1.6*cross);
+    height=(.22+.055*drift)*swell+.16*cross+.07*ripple;
+  }
   const depth=.97*z-.24*x;
   const crest=height+.5;
   const tint=height>.18?'#a1f2ff':height>-.08?'#5ea4fb':'#776ed6';
