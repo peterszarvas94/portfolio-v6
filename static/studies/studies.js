@@ -23,6 +23,7 @@ const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
 let gravityFrom=0, gravityStart=0;
 let effect='',effectStart=0;
+let recallAt=null;
 
 function gravityStrength(){
   const target=Number(alternate);
@@ -77,7 +78,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
-    const [px,py,pz,shade,tint,sizeScale=1,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state);
+    const [px,py,pz,shade,tint,sizeScale=1,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state,recallAt);
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
@@ -137,6 +138,9 @@ function animate(now){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
       if(effect==='meteors' && time-effectStart>=3.8){effect='';controls()}
+      if(recallAt!==null && time-effectStart-recallAt>=3.2){
+        effect='';recallAt=null;controls();
+      }
       if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
     }
     last=now;render();
@@ -145,6 +149,7 @@ function animate(now){
 }
 function motion(){
   cancelAnimationFrame(frame);last=0;
+  if(paused && recallAt!==null){effect='';recallAt=null;controls()}
   if(paused){origin=null;gravityFrom=Number(alternate);render()}
   $('#motion').textContent=paused?'▷ Play motion':'Ⅱ Pause motion';
   if(!paused&&!document.hidden)frame=requestAnimationFrame(animate);
@@ -154,6 +159,7 @@ function select(){
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
   effect='';
+  recallAt=null;
   gravityFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
@@ -173,6 +179,9 @@ function controls(){
   $('#effects').hidden=study.form!==globe;
   if(study.form===globe){
     for(const button of $('#effects').children)button.setAttribute('aria-pressed',String(effect===button.dataset.effect));
+    const flight=$('[data-effect="satellites"]');
+    flight.textContent=effect!=='satellites'?'Launch':recallAt===null?'Recall':'Landing';
+    flight.disabled=recallAt!==null;
     $('#mode').textContent='MODE / '+(effect||'atlas').toUpperCase();
   }
   render();
@@ -184,9 +193,14 @@ function beginMorph(){
 $('#effects').onclick=e=>{
   const choice=e.target.dataset.effect;
   if(!choice)return;
+  if(choice==='satellites' && effect===choice && !paused){
+    recallAt=time-effectStart;
+    controls();return;
+  }
+  recallAt=null;
   beginMorph();
   effect=choice===effect?'':choice;
-  effectStart=time-(paused?1.5:0);
+  effectStart=time-(paused?(choice==='satellites'?4:1.5):0);
   controls();
 };
 $('#action').onclick=()=>{
