@@ -1,4 +1,4 @@
-import {horizon,gravity,globe,waveform,chip} from './forms.js';
+import {horizon,horizonRadius,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
   {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Warm disc','Cool disc'], modes:['Quiet','Warm']},
@@ -60,7 +60,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   const vortex=study.form===horizon;
   const tilt=(mini?0:pitch)-(vortex?.16:0);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const coreRadius=vortex?.49*mix:0;
+  const coreRadius=vortex?horizonRadius*mix:0;
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
@@ -70,16 +70,20 @@ function draw(canvas,index,time,alternate,mini=false) {
     let y=py*cp-depth*sp;
     const cameraDepth=depth*cp+py*sp;
     let z=shade+.55*cameraDepth;
-    const corePoint=vortex && i%4===0;
+    const corePoint=vortex && i%3===0;
+    if(corePoint)z+=(-.45*x-.65*y+.25*cameraDepth)/horizonRadius;
     if(vortex && !corePoint){
       // The near disc crosses the frame; light from its far side bends
       // over the core, with a fainter secondary image passing underneath.
-      const behind=Math.max(0,-(depth*cp+py*sp));
-      const radius=Math.hypot(px,pz);
-      const lift=behind/radius*(.52+.13*radius)*Math.abs(cp)**2;
-      const secondary=i%6===0;
-      y+=secondary?lift*.96:-lift;
-      if(secondary && behind>0)z-=.75;
+      if(depth<0){
+        const radius=Math.hypot(px,pz);
+        const secondary=i%7===0;
+        // The inner orbit projects onto the sphere's silhouette exactly.
+        // Outer orbits spread away from it to give the arch its thickness.
+        const rimHeight=horizonRadius+(radius-horizonRadius)*(.24+.76*Math.abs(sp));
+        y=(secondary?-1:1)*depth/radius*rimHeight+py*cp;
+        if(secondary)z-=.75;
+      }
       const screenX=x*.988+y*.155;
       y=y*.988-x*.155;
       x=screenX;
