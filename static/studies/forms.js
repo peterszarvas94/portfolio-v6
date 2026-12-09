@@ -50,3 +50,12 @@ export function brain([angle,cross,r,light],i,t,alternate) {
   const pulse=Math.max(0,Math.cos(x*3-t*1.6))**18;
   return [x*Math.cos(yaw)+z*Math.sin(yaw),y-.08*x,z+.35*pulse];
 }
+
+export function gravity([a,b,r],i,t,alternate) {
+  const radius=1+.22*Math.cos(3*a+t*.28)+(.23+.09*Math.sin(2*a))*Math.cos(b);
+  const orbit=a+t*.12;
+  const x=radius*Math.cos(orbit), z=radius*Math.sin(orbit);
+  const height=.48*Math.sin(2*a+t*.3)+(alternate?.46:.27)*Math.sin(b);
+  const v=height*.91+z*.45;
+  return [x*.905+v*.426,v*.905-x*.426,z*.7+r*.17];
+}
