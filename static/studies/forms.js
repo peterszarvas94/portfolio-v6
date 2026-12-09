@@ -73,7 +73,7 @@ export function waveform([a,b],i,t,harmonized){
   const z=((row+(harmonized?.5:b/tau))/80-.5)*2.35;
   let height;
   if(harmonized){
-    height=.32*Math.sin(6*x-t);
+    height=.24*Math.sin(6*x-t)+.22*Math.sin(6*z-t);
   }else{
     const drift=Math.sin(2.1*z+.87*x-.29*t)+.55*Math.cos(2.8*x-1.4*z+.18*t);
     const swell=Math.sin(3.8*x+1.7*z-.86*t+1.35*drift);
