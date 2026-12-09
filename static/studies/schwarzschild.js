@@ -3,7 +3,8 @@
 // u'' = -u + 3u²/2, with u(0)=0 and u'(0)=1/b at infinity.
 const angleSteps=512, impactSteps=2048, maxImpact=16;
 const step=2*Math.PI/angleSteps, stride=impactSteps+1;
-const paths=new Float32Array((angleSteps+1)*stride);
+export const paths=new Float32Array((angleSteps+1)*stride);
+export const rayGrid={angleSteps,impactSteps,maxImpact};
 const acceleration=u=>u*(1.5*u-1);
 
 for(let column=0;column<=impactSteps;column++){

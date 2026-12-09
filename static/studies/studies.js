@@ -1,10 +1,11 @@
-import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,recallDuration,waveform,chip} from './forms.js';
+import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,waveform,chip} from './forms.js';
+import {palette,flight} from './scene-settings.js';
 import {imageRadius} from './schwarzschild.js';
 
 const studies = [
   {slug:'event-horizon', name:'About me', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
   {slug:'gravity', name:'Projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
-  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
+  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:palette.ocean, description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
   {slug:'echo', name:'Experience', type:'Wave field', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Harmonize','Release'], modes:['Free waves','Harmonic']},
   {slug:'chip', name:'Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
 ];
@@ -17,20 +18,21 @@ function random() {
   return seed / 4294967296;
 }
 const grains = Array.from({length:6800}, () => [random()*tau,random()*tau,random(),random()]);
-prepareSatellites(grains);
+const crew=prepareSatellites(grains);
+let gpu=null;
 const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
-let gravityFrom=0, gravityStart=0;
+let blendFrom=0, blendStart=0;
 let launchTime=0;
 let recallAt=null;
 
-function gravityStrength(){
+function actionBlend(){
   const target=Number(alternate);
   if(paused)return target;
-  const progress=Math.min(1,(time-gravityStart)/.8);
-  return gravityFrom+(target-gravityFrom)*progress*progress*(3-2*progress);
+  const progress=Math.min(1,(time-blendStart)/.8);
+  return blendFrom+(target-blendFrom)*progress*progress*(3-2*progress);
 }
 
 function line(ctx, points, color, width=1) {
@@ -69,30 +71,35 @@ function draw(canvas,index,time,alternate,mini=false) {
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
   }
+  const study=studies[index];
+  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
+  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
+  const mix=progress*progress*(3-2*progress);
+  const yaw=mini?0:angle;
+  const tilt=mini?(vortex?-.12:0):pitch;
+  const state=!mini&&(vortex||study.form===waveform)?actionBlend():alternate;
+  const formTime=study.form===globe&&!mini?time-launchTime:time;
+  if(gpu){
+    gpu.draw(canvas,{w,h,unit,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix});
+    if(!mini){painted=true;if(progress===1)origin=null}
+    return;
+  }
   const ctx=canvas.getContext('2d');
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,w,h);
-  const study=studies[index];
   const accent=study.color;
   for(const [a,b,size] of stars){
     ctx.globalAlpha=size>.9?.6:.32;
     ctx.drawImage(sphereSprite('#96ada6'),a/tau*w,b/tau*h,1,1);
   }
   ctx.globalAlpha=1;
-  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
   const diameter=(mini?1:1.9)/unit;
   ctx.translate(w*.51,h*.51);
   ctx.scale(unit,unit);
   const haze=ctx.createRadialGradient(0,0,.03,0,0,1.7);
   haze.addColorStop(0,accent+'18'); haze.addColorStop(1,accent+'00');
   ctx.fillStyle=haze; ctx.fillRect(-2,-2,4,4);
-  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
-  const mix=progress*progress*(3-2*progress);
-  const yaw=mini?0:angle;
-  const tilt=mini?(vortex?-.12:0):pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const state=vortex&&!mini?gravityStrength():alternate;
-  const formTime=study.form===globe&&!mini?time-launchTime:time;
   const rs=schwarzschildRadius(state);
   for(let i=0;i<grains.length;i++){
     // Keep complete groups of four so the secondary lens images and chip edges survive.
@@ -128,7 +135,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     }
     if(airborne && mix===1 && cameraDepth<0 && x*x+y*y<1)continue;
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
-    const sphere=sphereSprite(tint??(light>.91?'#fffae9':accent));
+    const sphere=sphereSprite(tint??(light>.91?palette.highlight:accent));
     ctx.globalAlpha=opacity;
     ctx.drawImage(sphere,x-diameter/2,y-diameter/2,diameter,diameter);
   }
@@ -156,11 +163,11 @@ const cards=studies.map((study,i)=>{
 });
 function render(){draw($('#scene'),index,time,alternate)}
 function animate(now){
-  if(now-last>=33){
+  if(gpu || now-last>=33){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
-      if(recallAt!==null && time-launchTime-recallAt>=recallDuration){
+      if(recallAt!==null && time-launchTime-recallAt>=flight.recall){
         alternate=false;recallAt=null;controls();
       }
       if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
@@ -172,7 +179,7 @@ function animate(now){
 function motion(){
   cancelAnimationFrame(frame);last=0;
   if(paused && recallAt!==null){alternate=false;recallAt=null;controls()}
-  if(paused){origin=null;gravityFrom=Number(alternate);render()}
+  if(paused){origin=null;blendFrom=Number(alternate);render()}
   $('#motion').textContent=paused?'Play':'Pause';
   if(!paused&&!document.hidden)frame=requestAnimationFrame(animate);
 }
@@ -191,7 +198,7 @@ function select(){
   for(const section of document.querySelectorAll('[data-page]'))section.hidden=section.dataset.page!==study.slug;
   document.title=`${study.name} — Peter Szarvas`;
   recallAt=null;
-  gravityFrom=0;
+  blendFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
@@ -211,13 +218,23 @@ function controls(){
   render();
 }
 function beginMorph(){
-  origin=painted&&!paused?positions.slice():null;
+  origin=null;
+  if(painted&&!paused){
+    if(gpu){gpu.snapshot();origin=true}
+    else origin=positions.slice();
+  }
   morphStart=time;
 }
+if(navigator.gpu){
+  try{
+    const {createRenderer}=await import('./gpu.js');
+    gpu=await createRenderer(grains,crew,studies,fallback);
+  }catch(error){console.warn('WebGPU initialization failed:',error);}
+}
 $('#action').onclick=()=>{
-  if(studies[index].form===horizon){
-    gravityFrom=gravityStrength();
-    gravityStart=time;
+  if(studies[index].form===horizon || studies[index].form===waveform){
+    blendFrom=actionBlend();
+    blendStart=time;
   }else if(studies[index].form===globe){
     if(alternate && !paused){
       recallAt=time-launchTime;controls();return;
@@ -225,10 +242,10 @@ $('#action').onclick=()=>{
     launchTime=time-(paused?4:0);
   }else beginMorph();
   alternate=!alternate;
-  if(paused)gravityFrom=Number(alternate);
+  if(paused)blendFrom=Number(alternate);
   controls();
 };
-const scene=$('#scene');
+const scene=$('.field');
 scene.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pitch};
@@ -257,5 +274,15 @@ for(const link of [...cards,$('.brand')]){
 }
 addEventListener('popstate',select);
 document.addEventListener('visibilitychange',motion);
-new ResizeObserver(()=>{render();cards.forEach((card,i)=>draw(card.querySelector('canvas'),i,0,false,true))}).observe(document.body);
+function redraw(){
+  render();
+  cards.forEach((card,i)=>draw(card.querySelector('canvas'),i,0,false,true));
+}
+function fallback(reason){
+  console.warn('Using Canvas 2D:',reason);
+  gpu=null;origin=null;painted=false;
+  for(const canvas of document.querySelectorAll('canvas'))canvas.replaceWith(canvas.cloneNode(false));
+  redraw();
+}
+new ResizeObserver(redraw).observe(document.body);
 select();motion();

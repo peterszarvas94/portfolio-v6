@@ -1,18 +1,19 @@
+import {palette,flight,lens} from './scene-settings.js';
+
 const tau = 2*Math.PI;
-export const schwarzschildRadius=strength=>.14*(1+.2*strength);
+export const schwarzschildRadius=strength=>lens.radius*(1+lens.strengthGain*strength);
 
 export function horizon([a,b,r,light],i,t,strong){
-  const rs=schwarzschildRadius(strong);
-  const radius=3*rs+1.18*r**1.6;
+  const radius=3*lens.radius+1.18*r**1.6;
   const phase=a+t*.12/radius**1.5;
   // Differential rotation draws ripples in the gas into spiral filaments.
   const ripple=Math.sin(phase*3-13*radius-t*.09);
   // Concentrate stars in winding lanes that become visible from either pole.
   const lane=Math.sin(38*radius+phase*2+.6*ripple);
-  const orbit=radius+r*(.037*lane+.035*ripple+.009*Math.sin(b));
+  const orbit=(radius+r*(.037*lane+.035*ripple+.009*Math.sin(b)))*(1-lens.diskContraction*strong);
   const height=.014*Math.sin(b)+.01*ripple;
   const heat=1-r+.13*ripple;
-  const tint=heat>.86?'#fff5ce':heat>.58?'#e5bf83':heat>.28?'#b38959':'#88725b';
+  const tint=heat>.86?palette.diskHot:heat>.58?palette.diskWarm:heat>.28?palette.diskCool:palette.diskEdge;
   return [orbit*Math.cos(phase),height,orbit*Math.sin(phase),heat*.55+light*.12,tint];
 }
 
@@ -69,21 +70,20 @@ export function chip([a,b,r,light],i,t,alternate){
 export function waveform([a,b],i,t,harmonized){
   // Give each dot a cell so it can settle into order without crossing the field.
   const column=i%85, row=Math.floor(i/85);
-  const x=((column+(harmonized?.5:a/tau))/85-.5)*2.8;
-  const z=((row+(harmonized?.5:b/tau))/80-.5)*2.35;
-  let height;
-  if(harmonized){
-    height=.24*Math.sin(6*x-t)+.22*Math.sin(6*z-t);
-  }else{
+  const x=((column+(1-harmonized)*a/tau+harmonized*.5)/85-.5)*2.8;
+  const z=((row+(1-harmonized)*b/tau+harmonized*.5)/80-.5)*2.35;
+  let height=.24*Math.sin(6*x-t)+.22*Math.sin(6*z-t);
+  if(harmonized<1){
     const drift=Math.sin(2.1*z+.87*x-.29*t)+.55*Math.cos(2.8*x-1.4*z+.18*t);
     const swell=Math.sin(3.8*x+1.7*z-.86*t+1.35*drift);
     const cross=Math.sin(3.1*z-1.6*x-.61*t-.79*drift);
     const ripple=Math.cos(6.7*z+3.6*x+.72*t+1.6*cross);
-    height=(.22+.055*drift)*swell+.16*cross+.07*ripple;
+    const freeHeight=(.22+.055*drift)*swell+.16*cross+.07*ripple;
+    height=freeHeight+(height-freeHeight)*harmonized;
   }
   const depth=.97*z-.24*x;
   const crest=height+.5;
-  const tint=height>.18?'#a1f2ff':height>-.08?'#5ea4fb':'#776ed6';
+  const tint=height>.18?palette.waveCrest:height>-.08?palette.waveMiddle:palette.waveTrough;
   return [.97*x+.24*z,.34*depth-.94*height,.94*depth+.34*height,
     -.38+1.45*crest,tint];
 }
@@ -101,8 +101,6 @@ const easeFlight=value=>{
 };
 
 const crew=[];
-const satelliteWhite='#effffb';
-export const recallDuration=1.6;
 
 export function prepareSatellites(grains){
   grains.forEach((grain,i)=>globe(grain,i,0,false));
@@ -115,6 +113,7 @@ export function prepareSatellites(grains){
       crew[i]={site,corner,delay:grains[site][2],brightness:grains[site][3]};
     });
   }
+  return crew;
 }
 
 export function globe([a,b,r],i,t,launched,recallAt=null){
@@ -123,15 +122,15 @@ export function globe([a,b,r],i,t,launched,recallAt=null){
     let lat=Math.asin(2*r-1);
     const land=continents.some(poly=>contains(poly,lon*360/tau,lat*360/tau));
     if(!land) lat=Math.round(lat*9)/9;
-    atlas[i]=[...globePoint(lon,lat),land?.25:-.68,land?satelliteWhite:'#66e1d8'];
+    atlas[i]=[...globePoint(lon,lat),land?.25:-.68,land?palette.satellite:palette.ocean];
   }
   if(!launched || !crew[i])return atlas[i];
   const {site,corner,delay,brightness}=crew[i];
   const [x,y,z]=atlas[site];
   const [homeX,homeY,homeZ,shade]=atlas[i];
-  const age=Math.max(0,(recallAt??t)-.6*delay);
-  const climb=easeFlight(age/1.25);
-  const descent=recallAt===null?0:easeFlight((t-recallAt)/recallDuration);
+  const age=Math.max(0,(recallAt??t)-flight.stagger*delay);
+  const climb=easeFlight(age/flight.climb);
+  const descent=recallAt===null?0:easeFlight((t-recallAt)/flight.recall);
   const lift=climb*(1-descent);
   if(!lift)return atlas[i];
   const radius=1+(.22+.12*brightness)*lift;
@@ -149,5 +148,5 @@ export function globe([a,b,r],i,t,launched,recallAt=null){
   return [radius*(x*forward+z/east*along)+(homeX-x)*(1-lift)+side,
     radius*y*forward+(homeY-y)*(1-lift)+dy*.91-depth*.41,
     radius*(z*forward-x/east*along)+(homeZ-z)*(1-lift)+depth*.91+dy*.41,
-    shade+(1.4-shade)*lift,climb<1 || descent>0?'#baf2ed':satelliteWhite,true];
+    shade+(1.4-shade)*lift,climb<1 || descent>0?palette.launching:palette.satellite,true];
 }
