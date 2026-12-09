@@ -10,26 +10,40 @@ export function setupFullscreen(stage,onChange){
   function sync(animate=true){
     const expanded=new URL(location.href).searchParams.has('fullscreen');
     if(expanded===stage.hasAttribute('data-full'))return;
-    const moving=[field,toolbar];
-    const before=moving.map(el=>el.getBoundingClientRect());
+    const from=field.getBoundingClientRect();
+    const grid=getComputedStyle(field);
+    const gridX=parseFloat(grid.backgroundPositionX);
+    const gridY=parseFloat(grid.backgroundPositionY);
     for(const animation of animations)animation.cancel();
     animations=[];
+    stage.removeAttribute('data-resizing');
     stage.toggleAttribute('data-full',expanded);
-    onChange();
+    const duration=animate && !reduced.matches?900:0;
+    onChange(duration);
     for(const el of background)el.inert=expanded;
     button.title=expanded?'Exit fullscreen':'Fullscreen';
     button.setAttribute('aria-label',button.title);
-    if(!animate || reduced.matches)return;
+    if(!duration)return;
 
-    const timing={duration:480,easing:'cubic-bezier(.22,.8,.25,1)'};
-    moving.forEach((el,i)=>{
-      const from=before[i],to=el.getBoundingClientRect();
-      const scale=el===field?`scale(${from.width/to.width},${from.height/to.height})`:'';
-      animations.push(el.animate([
-        {transformOrigin:'0 0',transform:`translate(${from.x-to.x}px,${from.y-to.y}px) ${scale}`},
-        {transformOrigin:'0 0',transform:'none'}
-      ],timing));
-    });
+    const to=field.getBoundingClientRect();
+    const dx=from.x-to.x,dy=from.y-to.y;
+    const frame=field.parentElement;
+    const step=parseFloat(getComputedStyle(frame).getPropertyValue('--grid-step'));
+    // Keep the original lattice in screen coordinates while its visible bounds change.
+    const phase=value=>((value%step)+step)%step;
+    frame.style.setProperty('--grid-x',`${phase(gridX+dx)}px`);
+    frame.style.setProperty('--grid-y',`${phase(gridY+dy)}px`);
+    const timing={duration,easing:'ease-in-out'};
+    stage.setAttribute('data-resizing','');
+    const reveal=field.animate([
+      {width:`${from.width}px`,height:`${from.height}px`,transform:`translate(${dx}px,${dy}px)`,backgroundPosition:`${gridX}px ${gridY}px`},
+      {width:`${to.width}px`,height:`${to.height}px`,transform:'none',backgroundPosition:`${gridX+dx}px ${gridY+dy}px`}
+    ],timing);
+    reveal.onfinish=()=>stage.removeAttribute('data-resizing');
+    animations.push(reveal);
+    for(const el of [toolbar,frame.querySelector('.registration'),stage.querySelector('.zoom-hud')]){
+      animations.push(el.animate([{opacity:0},{opacity:1}],{duration:320,delay:260,fill:'backwards'}));
+    }
     if(!expanded)for(const el of stage.querySelectorAll('article,.status')){
       animations.push(el.animate([{opacity:0},{opacity:1}],timing));
     }

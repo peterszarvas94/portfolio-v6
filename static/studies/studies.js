@@ -1,14 +1,14 @@
-import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,waveform,chip} from './forms.js';
+import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,planLandings,waveform,chip,chipCenter} from './forms.js';
 import {palette,flight} from './scene-settings.js';
 import {imageRadius} from './schwarzschild.js';
 import {setupFullscreen} from './fullscreen.js';
 
 const studies = [
-  {slug:'event-horizon', name:'About me', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
-  {slug:'gravity', name:'Projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
-  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:palette.ocean, description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
-  {slug:'echo', name:'Experience', type:'Wave field', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Harmonize','Release'], modes:['Free waves','Harmonic']},
-  {slug:'chip', name:'Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
+  {slug:'event-horizon', name:'About me', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
+  {slug:'gravity', name:'Projects', type:'Gravity well', form:gravity, color:'#ffa463', action:['Loosen','Gather'], modes:['Gathered','Loose']},
+  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:palette.ocean, action:['Launch','Recall'], modes:['Atlas','Satellites']},
+  {slug:'echo', name:'Experience', type:'Wave field', form:waveform, color:'#c29bff', action:['Harmonize','Release'], modes:['Free waves','Harmonic']},
+  {slug:'chip', name:'Lab', type:'Exploded chip', form:chip, color:'#b6e89a', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
 ];
 let angle=0, pitch=0, drag=null;
 let zoom=1;
@@ -25,7 +25,7 @@ let gpu=null;
 const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
-let origin=null, morphStart=0, painted=false;
+let origin=null, morphStart=0, morphDuration=.8, painted=false;
 let blendFrom=0, blendStart=0;
 let launchTime=0;
 let recallAt=null;
@@ -37,16 +37,6 @@ function actionBlend(){
   return blendFrom+(target-blendFrom)*progress*progress*(3-2*progress);
 }
 
-function line(ctx, points, color, width=1) {
-  ctx.beginPath();
-  for (const [i,[x,y]] of points.entries()) {
-    if (i===0) ctx.moveTo(x,y);
-    else ctx.lineTo(x,y);
-  }
-  ctx.strokeStyle=color;
-  ctx.lineWidth=width;
-  ctx.stroke();
-}
 
 const sphereSprites=new Map();
 function sphereSprite(color){
@@ -75,14 +65,16 @@ function draw(canvas,index,time,alternate,mini=false) {
   }
   const study=studies[index];
   const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9))*(mini?1:zoom);
-  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
+  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/morphDuration);
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
   const tilt=mini?(vortex?-.12:0):pitch;
-  const state=!mini&&(vortex||study.form===waveform)?actionBlend():alternate;
+  const state=!mini&&(vortex||study.form===waveform||study.form===chip)?actionBlend():alternate;
   const formTime=study.form===globe&&!mini?time-launchTime:time;
+  const center=study.form===chip?chipCenter(yaw,tilt,state):[0,0];
+  const particleSize=mini?1:1.9*Math.max(1,zoom);
   if(gpu){
-    gpu.draw(canvas,{w,h,unit,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix});
+    gpu.draw(canvas,{w,h,unit,particleSize,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix,center});
     if(!mini){painted=true;if(progress===1)origin=null}
     return;
   }
@@ -95,8 +87,8 @@ function draw(canvas,index,time,alternate,mini=false) {
     ctx.drawImage(sphereSprite('#96ada6'),a/tau*w,b/tau*h,1,1);
   }
   ctx.globalAlpha=1;
-  const diameter=(mini?1:1.9)/unit;
-  ctx.translate(w*.51,h*.51);
+  const diameter=particleSize/unit;
+  ctx.translate(w/2,h/2);
   ctx.scale(unit,unit);
   const haze=ctx.createRadialGradient(0,0,.03,0,0,1.7);
   haze.addColorStop(0,accent+'18'); haze.addColorStop(1,accent+'00');
@@ -111,8 +103,8 @@ function draw(canvas,index,time,alternate,mini=false) {
     const secondary=vortex && i%4===3;
     const [px,py,pz,shade,tint,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state,recallAt);
     const depth=pz*cy-px*sy;
-    let x=px*cy+pz*sy;
-    let y=py*cp-depth*sp;
+    let x=px*cy+pz*sy-center[0];
+    let y=py*cp-depth*sp-center[1];
     const cameraDepth=depth*cp+py*sp;
     let z=shade+.55*cameraDepth;
     if(vortex){
@@ -143,13 +135,6 @@ function draw(canvas,index,time,alternate,mini=false) {
   }
   ctx.globalAlpha=1;
   if(!mini){painted=true;if(progress===1)origin=null}
-  if(!mini){
-    const markerX=w*.32/unit;
-    for(const side of [-1,1]){
-      line(ctx,[[side*markerX,-.06],[side*markerX,.06]],'#9baaa678',.005);
-      line(ctx,[[side*markerX-.06,0],[side*markerX+.06,0]],'#9baaa678',.005);
-    }
-  }
 }
 
 let index=0, alternate=false, time=0, frame=0, last=0;
@@ -209,7 +194,6 @@ function select(){
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
   $('#title').textContent=study.name;
-  $('#description').textContent=study.description;
   $('#figure').textContent=number(index);
   $('#system').textContent=study.slug.toUpperCase();
   cards.forEach((card,i)=>{if(i===index)card.setAttribute('aria-current','true');else card.removeAttribute('aria-current')});
@@ -223,13 +207,14 @@ function controls(){
   if(recallAt!==null)$('#mode').textContent='MODE / LANDING';
   render();
 }
-function beginMorph(){
+function beginMorph(duration=.8){
   origin=null;
   if(painted&&!paused){
     if(gpu){gpu.snapshot();origin=true}
     else origin=positions.slice();
   }
   morphStart=time;
+  morphDuration=duration;
 }
 if(navigator.gpu){
   try{
@@ -238,12 +223,15 @@ if(navigator.gpu){
   }catch(error){console.warn('WebGPU initialization failed:',error);}
 }
 $('#action').onclick=()=>{
-  if(studies[index].form===horizon || studies[index].form===waveform){
+  if(studies[index].form===horizon || studies[index].form===waveform || studies[index].form===chip){
     blendFrom=actionBlend();
     blendStart=time;
   }else if(studies[index].form===globe){
     if(alternate && !paused){
-      recallAt=time-launchTime;controls();return;
+      recallAt=time-launchTime;
+      const landings=planLandings(grains,recallAt);
+      gpu?.setLandings(landings);
+      controls();return;
     }
     launchTime=time-(paused?4:0);
   }else beginMorph();
@@ -349,8 +337,9 @@ function fallback(reason){
 }
 new ResizeObserver(redraw).observe(document.body);
 new ResizeObserver(render).observe($('.field'));
-setupFullscreen($('.stage'),()=>{
+setupFullscreen($('.stage'),duration=>{
   pointers.clear();pinch=null;drag=null;
-  setZoom(1,true);
+  if(duration)beginMorph(duration/1000);
+  setZoom(1,!duration);
 });
 select();motion();scrollToTop();

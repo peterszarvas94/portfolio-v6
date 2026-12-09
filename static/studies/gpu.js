@@ -1,4 +1,4 @@
-import {chip,globe} from './forms.js';
+import {chipPoint,globe} from './forms.js';
 import {paths} from './schwarzschild.js';
 import {shader} from './gpu-shader.js';
 import {rgbChannels} from './scene-settings.js';
@@ -26,21 +26,23 @@ export async function createRenderer(grains,crew,studies,onFailure){
       return buffer;
     }
     // Coastlines, satellite crews and circuit traces are baked once; animation is WGSL.
-    const data=new Float32Array(grains.length*20);
+    const data=new Float32Array(grains.length*24);
     grains.forEach((g,i)=>{
-      const offset=i*20, satellite=crew[i];
+      const offset=i*24, satellite=crew[i];
       data.set(g,offset);
       data.set(globe(g,i,0,false).slice(0,4),offset+4);
       if(satellite)data.set(globe(grains[satellite.site],satellite.site,0,false).slice(0,3),offset+8);
-      data.set(satellite?[satellite.corner,satellite.delay,satellite.brightness,0]:[-1,0,0,0],offset+12);
-      data.set(chip(g,i,0,false),offset+16);
+      data.set(satellite?[satellite.corner,satellite.delay,satellite.brightness,satellite.route]:[-1,0,0,0],offset+12);
+      data.set(chipPoint(g,i,false),offset+16);
+      data.set(chipPoint(g,i,true),offset+20);
     });
     const seeds=upload(data), rays=upload(paths);
+    const destinations=device.createBuffer({size:crew.filter(Boolean).length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
     const bytesPerDot=32;
     const mainCount=grains.length*3/4;
     const origins=device.createBuffer({size:mainCount*bytesPerDot,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
-    const uniforms=device.createBuffer({size:64,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-    const values=new Float32Array(16), integers=new Uint32Array(values.buffer);
+    const values=new Float32Array(20), integers=new Uint32Array(values.buffer);
+    const uniforms=device.createBuffer({size:values.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     const colors=studies.map(({color})=>rgbChannels(color));
     function group(pipeline,bindings){
       return device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
@@ -48,7 +50,7 @@ export async function createRenderer(grains,crew,studies,onFailure){
     }
     function stream(count){
       const dots=device.createBuffer({size:count*bytesPerDot,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
-      return {dots,count,simulation:group(compute,[[0,uniforms],[1,seeds],[2,rays],[3,origins],[4,dots]]),
+      return {dots,count,simulation:group(compute,[[0,uniforms],[1,seeds],[2,rays],[3,origins],[4,dots],[6,destinations]]),
         rendering:group(sprites,[[0,uniforms],[5,dots]])};
     }
     const main=stream(mainCount), thumbnails=stream(grains.length/2), background=group(sky,[[0,uniforms]]);
@@ -64,12 +66,13 @@ export async function createRenderer(grains,crew,studies,onFailure){
     device.lost.then(info=>fail(info.message));
     device.addEventListener('uncapturederror',event=>fail(event.error.message));
     return {
+      setLandings(indices){device.queue.writeBuffer(destinations,0,indices)},
       snapshot(){
         const encoder=device.createCommandEncoder();
         encoder.copyBufferToBuffer(main.dots,0,origins,0,main.dots.size);
         device.queue.submit([encoder.finish()]);
       },
-      draw(canvas,{w,h,unit,index,time,state,yaw,pitch,mini,recallAt,mix}){
+      draw(canvas,{w,h,unit,particleSize,index,time,state,yaw,pitch,mini,recallAt,mix,center}){
         try{
           if(!contexts.has(canvas)){
             const ctx=canvas.getContext('webgpu');
@@ -78,12 +81,13 @@ export async function createRenderer(grains,crew,studies,onFailure){
             ctx.configure({device,format,alphaMode:'premultiplied'});
           }
           const stream=mini?thumbnails:main;
-          values.set([w,h,unit,mini?1:1.9,time,state,yaw,pitch]);
+          values.set([w,h,unit,particleSize,time,state,yaw,pitch]);
           integers[8]=index;
           integers[9]=Number(mini);
           values[10]=recallAt??-1;
           values[11]=mix;
           values.set(colors[index],12);
+          values.set(center,16);
           device.queue.writeBuffer(uniforms,0,values);
           const encoder=device.createCommandEncoder();
           const simulation=encoder.beginComputePass();

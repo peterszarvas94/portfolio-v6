@@ -1,4 +1,4 @@
-import {palette,flight,lens,rgbChannels} from './scene-settings.js';
+import {palette,flight,lens,circuit,rgbChannels} from './scene-settings.js';
 import {rayGrid} from './schwarzschild.js';
 
 function color(hex){
@@ -13,14 +13,17 @@ struct View {
   time:f32, state:f32, yaw:f32, pitch:f32,
   scene:u32, mini:u32, recall:f32, morph:f32,
   accent:vec4f,
+  center:vec2f,
 }
-struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, chip:vec4f }
+struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
 @group(0) @binding(0) var<uniform> v:View;
 @group(0) @binding(1) var<storage,read> seeds:array<Seed>;
 @group(0) @binding(2) var<storage,read> rays:array<f32>;
 @group(0) @binding(3) var<storage,read> origins:array<Dot>;
 @group(0) @binding(4) var<storage,read_write> dots:array<Dot>;
+@group(0) @binding(6) var<storage,read> destinations:array<u32>;
+
 
 fn lens(radius:f32, sweep:f32, rs:f32)->f32 {
   let step=tau/${rayGrid.angleSteps}.0;
@@ -94,20 +97,26 @@ fn atlas(s:Seed)->Dot {
   let age=max(0.,select(v.recall,v.time,v.recall<0.)-${flight.stagger}*delay);
   let climb=smoothstep(0.,${flight.climb},age);
   let descent=select(smoothstep(0.,${flight.recall},v.time-v.recall),0.,v.recall<0.);
-  let lift=climb*(1.-descent);
+  let lift=climb;
   if lift<=0. {return dot;}
   let site=s.site.xyz;
   let radius=1.+(.22+.12*s.crew.z)*lift;
-  let a=age*(.19+.08*delay)*climb;
-  let angle=atan2(sin(a),cos(a))*(1.-descent);
+  let angle=age*(.19+.08*delay)*climb;
   let east=vec3f(site.z,0,-site.x)/max(length(site.xz),1e-6);
   let orbit=site*cos(angle)+east*sin(angle)*length(site);
   let corner=u32(s.crew.x);
   let sides=.034*lift*vec3f(select(-1.,1.,(corner&1u)!=0u),select(-1.,1.,(corner&2u)!=0u),select(-1.,1.,(corner&4u)!=0u));
-  let spin=.55+delay+v.time*.22;
+  let spin=.55+delay+select(v.recall,v.time,v.recall<0.)*.22;
   let d=sides.z*cos(spin)-sides.x*sin(spin);
   let cube=vec3f(sides.x*cos(spin)+sides.z*sin(spin),sides.y*.91-d*.41,d*.91+sides.y*.41);
   dot.pos=vec4f(radius*orbit+(s.home.xyz-site)*(1.-lift)+cube,mix(s.home.w,1.4,lift));
+  if descent>0. {
+    let end=seeds[destinations[u32(s.crew.w)]].home;
+    if descent>=1. {return Dot(end,vec4f(white,1));}
+    let direction=mix(normalize(dot.pos.xyz),normalize(end.xyz),descent);
+    let altitude=mix(length(dot.pos.xyz),length(end.xyz),descent);
+    dot.pos=vec4f(direction/max(length(direction),1e-8)*altitude,mix(dot.pos.w,end.w,descent));
+  }
   // The negative alpha flags satellites for far-side occlusion after projection.
   dot.color=vec4f(select(white,${color(palette.launching)},climb<1. || descent>0.),-1);
   return dot;
@@ -129,14 +138,21 @@ fn atlas(s:Seed)->Dot {
     case 2u: { dot=atlas(s); }
     case 3u: { dot=wave(g,i); }
     default: {
-      // The circuit geometry is static; only the vertical layer spacing changes.
-      let shift=(.85-f32(i%3u))*(-.37*v.state+.07*sin(v.time*.8));
-      dot.pos=s.chip+vec4f(0,shift*.88,-shift*.47,0);
+      let point=select(s.exploded,s.assembled,v.state>=1.);
+      dot.pos=vec4f(mix(s.exploded.xyz,s.assembled.xyz,v.state),g.w*.4);
+      dot.color=vec4f(${color(palette.chipBoard)},1);
+      if point.w== -2. {dot.color=vec4f(${color(palette.chipPin)},1);}
+      if point.w== -3. {dot.color=vec4f(${color(palette.chipPackage)},1);}
+      if point.w>=0. {
+        let pulse=max(0.,1.-fract(v.time*${circuit.speed}-point.w)/${circuit.pulseWidth});
+        dot.pos.w=-.15+1.6*pulse;
+        dot.color=vec4f(select(${color(palette.chipTrace)},${color(palette.chipCurrent)},pulse>.12),1);
+      }
     }
   }
   let p=dot.pos;
   let depth=p.z*cos(v.yaw)-p.x*sin(v.yaw);
-  var xy=vec2f(p.x*cos(v.yaw)+p.z*sin(v.yaw),p.y*cos(v.pitch)-depth*sin(v.pitch));
+  var xy=vec2f(p.x*cos(v.yaw)+p.z*sin(v.yaw),p.y*cos(v.pitch)-depth*sin(v.pitch))-v.center;
   let camera=depth*cos(v.pitch)+p.y*sin(v.pitch);
   var shade=p.w+.55*camera;
   if v.scene==0u {
@@ -163,7 +179,7 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   let corners=array<vec2f,4>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(1,1));
   let uv=corners[vertex];
   let p=particles[i];
-  let pixel=v.size*.51+p.pos.xy*v.unit+uv*v.diameter*.5;
+  let pixel=v.size*.5+p.pos.xy*v.unit+uv*v.diameter*.5;
   return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,p.color);
 }
 @fragment fn paint(in:Vertex)->@location(0) vec4f {
@@ -179,17 +195,13 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   return Vertex(vec4f(p,0,1),(p*vec2f(1,-1)+1.)*.5,vec4f(0));
 }
 @fragment fn sky(in:Vertex)->@location(0) vec4f {
-  let xy=(in.uv-.51)*v.size/v.unit;
+  let xy=(in.uv-.5)*v.size/v.unit;
   let haze=.09*max(0.,1.-length(xy)/1.7);
   let grid=in.uv*vec2f(20,10);
   let cell=floor(grid);
   let noise=fract(sin(vec2f(dot(cell,vec2f(127.1,311.7)),dot(cell,vec2f(269.5,183.3))))*43758.5453);
   let star=length((fract(grid)-noise)*v.size/vec2f(20,10));
   var ink=.35*(1.-smoothstep(.2,.8,star));
-  if v.mini==0u {
-    let delta=abs(vec2f(abs(xy.x)-v.size.x*.32/v.unit,xy.y))*v.unit;
-    if min(delta.x,delta.y)<.45 && max(delta.x,delta.y)<.06*v.unit {ink=.48;}
-  }
   return vec4f(v.accent.rgb*haze*(1.-ink)+vec3f(.60,.66,.64)*ink,haze*(1.-ink)+ink);
 }
 `;
