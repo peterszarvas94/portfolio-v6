@@ -24,7 +24,7 @@ article{padding:42px clamp(22px,4vw,72px) 57px;pointer-events:none}
 h1{font-size:clamp(60px,6.1vw,100px);line-height:.91;font-weight:550;letter-spacing:-.075em;margin:19px 0 15px;white-space:pre-line}
 p{color:#b8c2c1;font-size:16px;line-height:1.55;max-width:31ch;margin:0 0 21px}
 #action{pointer-events:auto}
-.turnable{cursor:grab;touch-action:pan-y}.turnable:active{cursor:grabbing}
+.turnable{cursor:grab;touch-action:pinch-zoom}.turnable:active{cursor:grabbing}
 .status{position:absolute;bottom:0;left:0;right:0;height:32px;padding:0 22px;background:#111719;border-top:1px solid var(--line);color:#aab6b3;font-size:10px}
 .status b{color:var(--accent);font-weight:normal}.scale{width:22%;height:6px;background:repeating-linear-gradient(90deg,#52605f 0 1px,transparent 1px 8px)}
 .library{margin-top:24px}

@@ -61,10 +61,13 @@ function sphereSprite(color){
   return sprite;
 }
 
+const mobileLayout=matchMedia('(max-width:700px)');
 function draw(canvas,index,time,alternate,mini=false) {
   const {width:w,height:h}=canvas.getBoundingClientRect();
   if (!w || !h) return;
-  const ratio=Math.min(devicePixelRatio,2);
+  const vortex=studies[index].form===horizon;
+  const renderScale=vortex && !mini && mobileLayout.matches ? .75 : 1;
+  const ratio=Math.min(devicePixelRatio,2)*renderScale;
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
   }
@@ -78,7 +81,6 @@ function draw(canvas,index,time,alternate,mini=false) {
     ctx.drawImage(sphereSprite('#96ada6'),a/tau*w,b/tau*h,1,1);
   }
   ctx.globalAlpha=1;
-  const vortex=study.form===horizon;
   const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
   const diameter=(mini?1:1.9)/unit;
   ctx.translate(w*.51,h*.51);
