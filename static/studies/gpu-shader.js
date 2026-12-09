@@ -43,12 +43,12 @@ fn lens(radius:f32, sweep:f32, rs:f32)->f32 {
   return rs*${rayGrid.maxImpact}.0*(f32(lo)+fraction)/${rayGrid.impactSteps}.0;
 }
 
-fn horizon(g:vec4f,rs:f32)->Dot {
-  let radius=3.*rs+1.18*pow(g.z,1.6);
+fn horizon(g:vec4f)->Dot {
+  let radius=3.*${lens.radius}+1.18*pow(g.z,1.6);
   let phase=g.x+v.time*.12/pow(radius,1.5);
   let ripple=sin(phase*3.-13.*radius-v.time*.09);
   let lane=sin(38.*radius+phase*2.+.6*ripple);
-  let orbit=radius+g.z*(.037*lane+.035*ripple+.009*sin(g.y));
+  let orbit=(radius+g.z*(.037*lane+.035*ripple+.009*sin(g.y)))*(1.-${lens.diskContraction}*v.state);
   let heat=1.-g.z+.13*ripple;
   var color=${color(palette.diskEdge)};
   if heat>.86 {color=${color(palette.diskHot)};}
@@ -124,7 +124,7 @@ fn atlas(s:Seed)->Dot {
   let rs=${lens.radius}*(1.+${lens.strengthGain}*v.state);
   var dot=Dot(vec4f(0),vec4f(select(v.accent.rgb,${color(palette.highlight)},g.w>.91),1));
   switch v.scene {
-    case 0u: { dot=horizon(seeds[i-u32(secondary)].grain,rs); }
+    case 0u: { dot=horizon(seeds[i-u32(secondary)].grain); }
     case 1u: { dot.pos=gravity(g); }
     case 2u: { dot=atlas(s); }
     case 3u: { dot=wave(g,i); }

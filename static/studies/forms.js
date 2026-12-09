@@ -4,14 +4,13 @@ const tau = 2*Math.PI;
 export const schwarzschildRadius=strength=>lens.radius*(1+lens.strengthGain*strength);
 
 export function horizon([a,b,r,light],i,t,strong){
-  const rs=schwarzschildRadius(strong);
-  const radius=3*rs+1.18*r**1.6;
+  const radius=3*lens.radius+1.18*r**1.6;
   const phase=a+t*.12/radius**1.5;
   // Differential rotation draws ripples in the gas into spiral filaments.
   const ripple=Math.sin(phase*3-13*radius-t*.09);
   // Concentrate stars in winding lanes that become visible from either pole.
   const lane=Math.sin(38*radius+phase*2+.6*ripple);
-  const orbit=radius+r*(.037*lane+.035*ripple+.009*Math.sin(b));
+  const orbit=(radius+r*(.037*lane+.035*ripple+.009*Math.sin(b)))*(1-lens.diskContraction*strong);
   const height=.014*Math.sin(b)+.01*ripple;
   const heat=1-r+.13*ripple;
   const tint=heat>.86?palette.diskHot:heat>.58?palette.diskWarm:heat>.28?palette.diskCool:palette.diskEdge;
