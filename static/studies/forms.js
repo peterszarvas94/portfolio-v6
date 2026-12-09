@@ -1,4 +1,4 @@
-import {palette,flight,lens} from './scene-settings.js';
+import {palette,flight,lens,circuit} from './scene-settings.js';
 
 const tau = 2*Math.PI;
 export const schwarzschildRadius=strength=>lens.radius*(1+lens.strengthGain*strength);
@@ -45,26 +45,89 @@ function contains(points,x,y){
   return inside;
 }
 const atlas=[];
-export function chip([a,b,r,light],i,t,alternate){
-  const layer=i%3, edge=i%4;
-  const width=[1,.72,.52][layer];
-  let x=(r*2-1)*width, z=(a/tau*2-1)*width;
-  if(i%7<3){
-    if(edge<2)x=(edge===0?-1:1)*width;
-    else z=(edge===2?-1:1)*width;
-  }else if(layer!==2){
-    // Parallel traces bend outward and end in staggered pads.
-    z=Math.round(z*12)/12+Math.max(0,Math.abs(x)-.35)*Math.sign(z)*.32;
-    if(edge<2)[x,z]=[z,x];
-  }else{
-    x=Math.round(x*35)/35;
-    z=Math.round(z*35)/35;
+// Sample by distance so particles stay evenly spaced through bends.
+function traceRoute(points){
+  let length=0;
+  const segments=points.slice(1).map(([x,z],i)=>{
+    const [startX,startZ]=points[i];
+    const dx=x-startX,dz=z-startZ,start=length;
+    length+=Math.hypot(dx,dz);
+    return {startX,startZ,dx,dz,start,end:length};
+  });
+  return fraction=>{
+    const distance=fraction*length;
+    const s=segments.find(segment=>segment.end>=distance);
+    const weight=(distance-s.start)/(s.end-s.start);
+    return [s.startX+s.dx*weight,s.startZ+s.dz*weight];
+  };
+}
+// Parallel signal paths narrow towards the square of contacts under the die.
+const lowerTraces=Array.from({length:7},(_,lane)=>{
+  const offset=lane-3,outer=offset*.205,inner=offset*.057;
+  const elbow=.58+Math.abs(offset)*.065;
+  return traceRoute([[.96,outer],[elbow,outer],[elbow-Math.abs(outer-inner),inner],[.24,inner]]);
+});
+// Four identical branching buses spread outwards from the contact on the die.
+const dieTraces=Array.from({length:4},(_,pin)=>{
+  const end=(pin-1.5)*.084;
+  return traceRoute([[0,0],[.12,0],[.18,Math.sign(end)*.06],[.24,Math.sign(end)*.06],[.24+Math.abs(end-Math.sign(end)*.06),end],[.39,end]]);
+});
+const chipPlates=[{width:1,height:.34},{width:.46,height:-.44}];
+const chipContactHeight=.17;
+function chipPosition(x,z,height){
+  const yaw=.68,depth=z*Math.cos(yaw)-x*Math.sin(yaw);
+  return [x*Math.cos(yaw)+z*Math.sin(yaw),depth*.47+height*.88,depth*.88-height*.47];
+}
+const chipLayouts=[[],[]];
+// Center the silhouette of both plates, including when viewed edge-on.
+export function chipCenter(yaw,pitch,state){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const [i,plate] of chipPlates.entries()){
+    const height=plate.height+(i===1?(chipContactHeight-plate.height)*state:0);
+    for(const x of [-plate.width,plate.width])for(const z of [-plate.width,plate.width]){
+      const [px,py,pz]=chipPosition(x,z,height);
+      const u=px*cy+pz*sy,v=py*cp-(pz*cy-px*sy)*sp;
+      left=Math.min(left,u);right=Math.max(right,u);
+      top=Math.min(top,v);bottom=Math.max(bottom,v);
+    }
   }
-  const spacing=(alternate?.16:.53)+.07*Math.sin(t*.8);
-  const yaw=.68;
-  const depth=z*Math.cos(yaw)-x*Math.sin(yaw);
-  const height=(.85-layer)*spacing+.024*(b/tau);
-  return [x*Math.cos(yaw)+z*Math.sin(yaw),depth*.47+height*.88,depth*.88-height*.47,light*.4];
+  return [(left+right)/2,(top+bottom)/2];
+}
+export function chipPoint([a,b,r],i,assembled){
+  const layout=chipLayouts[Number(assembled)];
+  if(layout[i])return layout[i];
+  const feature=i%19,upper=feature>=11;
+  const plate=chipPlates[Number(upper)];
+  let height=upper && assembled?chipContactHeight:plate.height;
+  let x=(r*2-1)*plate.width,z=(a/Math.PI-1)*plate.width,phase=-1;
+  if(feature<5 || feature===10){
+    const pin=Math.floor(28*a/tau),turn=Math.floor(pin/7)*tau/4;
+    const contact=feature===10;
+    const [u,v]=lowerTraces[pin%7](contact?1:r);
+    x=u*Math.cos(turn)-v*Math.sin(turn);z=u*Math.sin(turn)+v*Math.cos(turn);
+    phase=contact?4:4*r;
+    if(contact && assembled){height+=(chipContactHeight-height)*r;phase+=.15*r}
+  }else if(upper && feature<14){
+    const pin=Math.floor(16*a/tau),turn=Math.floor(pin/4)*tau/4;
+    const [u,v]=dieTraces[pin%4](r);
+    x=u*Math.cos(turn)-v*Math.sin(turn);z=u*Math.sin(turn)+v*Math.cos(turn);
+    phase=assembled?4.15+r:-3;
+  }else if(feature===9 || feature===18){
+    const edge=Math.floor(b/tau*4);
+    if(edge<2)x=(edge===0?-1:1)*plate.width;
+    else z=(edge===2?-1:1)*plate.width;
+  }
+  return layout[i]=[...chipPosition(x,z,height),phase];
+}
+export function chip(grain,i,t,state){
+  const open=chipPoint(grain,i,false),closed=chipPoint(grain,i,true);
+  const phase=state===1?closed[3]:open[3];
+  const cycle=t*circuit.speed-phase;
+  const pulse=phase<0?0:Math.max(0,1-(cycle-Math.floor(cycle))/circuit.pulseWidth);
+  const tint=phase===-3?palette.chipPackage:phase===-2?palette.chipPin:phase<0?palette.chipBoard:pulse>.12?palette.chipCurrent:palette.chipTrace;
+  return [open[0]+(closed[0]-open[0])*state,open[1]+(closed[1]-open[1])*state,
+    open[2]+(closed[2]-open[2])*state,phase<0?grain[3]*.4:-.15+1.6*pulse,tint];
 }
 
 export function waveform([a,b],i,t,harmonized){
@@ -101,19 +164,49 @@ const easeFlight=value=>{
 };
 
 const crew=[];
+const slots=[];
+let destinations;
+const distanceSquared=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
 
 export function prepareSatellites(grains){
   grains.forEach((grain,i)=>globe(grain,i,0,false));
-  for(let site=0;site<grains.length;site+=397){
-    const [x,y,z]=atlas[site];
-    const distance=i=>(atlas[i][0]-x)**2+(atlas[i][1]-y)**2+(atlas[i][2]-z)**2;
-    const nearby=grains.map((_,i)=>i).filter(i=>!crew[i] && i%397!==0);
-    nearby.sort((a,b)=>distance(a)-distance(b));
-    [site,...nearby.slice(0,7)].forEach((i,corner)=>{
-      crew[i]={site,corner,delay:grains[site][2],brightness:grains[site][3]};
+  // Choose only land dots drawn by both renderers, so every launch leaves a real vacancy.
+  const land=grains.map((_,i)=>i).filter(i=>atlas[i][3]>0 && i%8<4);
+  for(let seed=0;seed<grains.length && land.length>=8;seed+=397){
+    land.sort((a,b)=>distanceSquared(atlas[a],atlas[seed])-distanceSquared(atlas[b],atlas[seed]));
+    const site=land[0];
+    land.sort((a,b)=>distanceSquared(atlas[a],atlas[site])-distanceSquared(atlas[b],atlas[site]));
+    const members=land.splice(0,8);
+    members.forEach((i,corner)=>{
+      crew[i]={site,corner,route:8*slots.length+corner,delay:grains[site][2],brightness:grains[site][3]};
     });
+    slots.push(members);
   }
+  destinations=new Uint32Array(slots.flat());
   return crew;
+}
+
+export function planLandings(grains,time){
+  const departed=slots.filter(([site])=>time>flight.stagger*crew[site].delay);
+  const candidates=[];
+  destinations.set(slots.flat());
+  for(const satellite of departed){
+    const center=[0,0,0];
+    for(const i of satellite){
+      const position=globe(grains[i],i,time,true);
+      for(let axis=0;axis<3;axis++)center[axis]+=position[axis]/satellite.length;
+    }
+    for(const slot of departed)candidates.push({satellite,slot,distance:distanceSquared(center,atlas[slot[0]])});
+  }
+  // Award the shortest approaches first. Each satellite and each vacancy can be used once.
+  candidates.sort((a,b)=>a.distance-b.distance);
+  const assigned=new Set(),occupied=new Set();
+  for(const {satellite,slot} of candidates){
+    if(assigned.has(satellite) || occupied.has(slot))continue;
+    destinations.set(slot,crew[satellite[0]].route);
+    assigned.add(satellite);occupied.add(slot);
+  }
+  return destinations;
 }
 
 export function globe([a,b,r],i,t,launched,recallAt=null){
@@ -128,25 +221,35 @@ export function globe([a,b,r],i,t,launched,recallAt=null){
   const {site,corner,delay,brightness}=crew[i];
   const [x,y,z]=atlas[site];
   const [homeX,homeY,homeZ,shade]=atlas[i];
-  const age=Math.max(0,(recallAt??t)-flight.stagger*delay);
-  const climb=easeFlight(age/flight.climb);
+  const orbitTime=recallAt??t;
+  const age=Math.max(0,orbitTime-flight.stagger*delay);
+  const lift=easeFlight(age/flight.climb);
   const descent=recallAt===null?0:easeFlight((t-recallAt)/flight.recall);
-  const lift=climb*(1-descent);
   if(!lift)return atlas[i];
   const radius=1+(.22+.12*brightness)*lift;
-  let angle=age*(.19+.08*delay)*climb;
-  // Take the short way home along the orbital plane, never through the globe.
-  angle=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-descent);
+  const angle=age*(.19+.08*delay)*lift;
   const east=Math.hypot(x,z)||1;
   const along=Math.sin(angle)*Math.hypot(x,y,z);
   const forward=Math.cos(angle);
   // Eight surface dots fold into the corners of a slowly tumbling cube.
-  const half=.034*lift, spin=.55+delay+t*.22;
+  const half=.034*lift, spin=.55+delay+orbitTime*.22;
   const dx=corner&1?half:-half, dy=corner&2?half:-half, dz=corner&4?half:-half;
   const side=dx*Math.cos(spin)+dz*Math.sin(spin);
   const depth=dz*Math.cos(spin)-dx*Math.sin(spin);
-  return [radius*(x*forward+z/east*along)+(homeX-x)*(1-lift)+side,
+  const point=[radius*(x*forward+z/east*along)+(homeX-x)*(1-lift)+side,
     radius*y*forward+(homeY-y)*(1-lift)+dy*.91-depth*.41,
     radius*(z*forward-x/east*along)+(homeZ-z)*(1-lift)+depth*.91+dy*.41,
-    shade+(1.4-shade)*lift,climb<1 || descent>0?palette.launching:palette.satellite,true];
+    shade+(1.4-shade)*lift,lift<1 || descent>0?palette.launching:palette.satellite,true];
+  if(descent>0){
+    const end=atlas[destinations[crew[i].route]];
+    if(descent===1)return end;
+    const startRadius=Math.hypot(point[0],point[1],point[2]);
+    const endRadius=Math.hypot(end[0],end[1],end[2]);
+    // Interpolate direction and altitude separately to stay above the surface.
+    for(let k=0;k<3;k++)point[k]=point[k]/startRadius*(1-descent)+end[k]/endRadius*descent;
+    const scale=(startRadius+(endRadius-startRadius)*descent)/Math.max(1e-8,Math.hypot(point[0],point[1],point[2]));
+    for(let k=0;k<3;k++)point[k]*=scale;
+    point[3]+=(end[3]-point[3])*descent;
+  }
+  return point;
 }
