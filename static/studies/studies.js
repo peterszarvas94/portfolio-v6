@@ -1,5 +1,4 @@
 import {horizon,gravity,globe,waveform,chip} from './forms.js';
-import {blackHoleFrame} from './black-hole.js';
 
 const studies = [
   {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Warm disc','Cool disc'], modes:['Quiet','Warm']},
@@ -59,10 +58,9 @@ function draw(canvas,index,time,alternate,mini=false) {
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
   const vortex=study.form===horizon;
-  const shader=vortex && blackHoleFrame(w,h,time,yaw,mini?0:pitch,alternate);
   const tilt=(mini?0:pitch)-(vortex?.16:0);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const coreRadius=vortex&&!shader?.49*mix:0;
+  const coreRadius=vortex?.49*mix:0;
   if(coreRadius>0){
     // A grazing light defines the curvature while the unlit limb stays black.
     const surface=ctx.createRadialGradient(-.36*coreRadius,-.4*coreRadius,0,0,0,coreRadius);
@@ -103,7 +101,6 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(!mini){
       positions[offset]=x;positions[offset+1]=y;positions[offset+2]=z;
     }
-    if(shader && mix===1)continue;
     if(coreRadius>0){
       const surfaceDepthSquared=coreRadius*coreRadius-x*x-y*y;
       if(surfaceDepthSquared>0 && cameraDepth<Math.sqrt(surfaceDepthSquared))continue;
@@ -111,17 +108,10 @@ function draw(canvas,index,time,alternate,mini=false) {
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
     const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1);
-    ctx.globalAlpha=shader?opacity*(1-mix):opacity;
+    ctx.globalAlpha=opacity;
     ctx.fillRect(x,y,size,size);
   }
   ctx.globalAlpha=1;
-  if(shader){
-    ctx.save();
-    ctx.globalAlpha=mix;
-    ctx.setTransform(ratio,0,0,ratio,0,0);
-    ctx.drawImage(shader,0,0,w,h);
-    ctx.restore();
-  }
   if(!mini){painted=true;if(progress===1)origin=null}
   if(!mini){
     const markerX=w*.32/unit;
