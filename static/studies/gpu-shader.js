@@ -1,5 +1,9 @@
-import {recallDuration} from './forms.js';
+import {palette,flight,lens,rgbChannels} from './scene-settings.js';
 import {rayGrid} from './schwarzschild.js';
+
+function color(hex){
+  return `vec3f(${rgbChannels(hex).join(',')})`;
+}
 
 // Coordinates match Canvas 2D: positive Y points down, positive depth faces the viewer.
 export const shader=`
@@ -46,10 +50,10 @@ fn horizon(g:vec4f,rs:f32)->Dot {
   let lane=sin(38.*radius+phase*2.+.6*ripple);
   let orbit=radius+g.z*(.037*lane+.035*ripple+.009*sin(g.y));
   let heat=1.-g.z+.13*ripple;
-  var color=vec3f(.53,.45,.36);
-  if heat>.86 {color=vec3f(1,.96,.81);}
-  else if heat>.58 {color=vec3f(.90,.75,.51);}
-  else if heat>.28 {color=vec3f(.70,.54,.35);}
+  var color=${color(palette.diskEdge)};
+  if heat>.86 {color=${color(palette.diskHot)};}
+  else if heat>.58 {color=${color(palette.diskWarm)};}
+  else if heat>.28 {color=${color(palette.diskCool)};}
   return Dot(vec4f(orbit*cos(phase),.014*sin(g.y)+.01*ripple,orbit*sin(phase),heat*.55+g.w*.12),vec4f(color,1));
 }
 
@@ -76,19 +80,19 @@ fn wave(g:vec4f,i:u32)->Dot {
     h=(.22+.055*drift)*swell+.16*crossWave+.07*cos(6.7*z+3.6*x+.72*t+1.6*crossWave);
   }
   let d=.97*z-.24*x;
-  var color=vec3f(.47,.43,.84);
-  if h>.18 {color=vec3f(.63,.95,1);} else if h>-.08 {color=vec3f(.37,.64,.98);}
+  var color=${color(palette.waveTrough)};
+  if h>.18 {color=${color(palette.waveCrest)};} else if h>-.08 {color=${color(palette.waveMiddle)};}
   return Dot(vec4f(.97*x+.24*z,.34*d-.94*h,.94*d+.34*h,-.38+1.45*(h+.5)),vec4f(color,1));
 }
 
 fn atlas(s:Seed)->Dot {
-  let white=vec3f(.94,1,.98);
+  let white=${color(palette.satellite)};
   var dot=Dot(s.home,vec4f(select(v.accent.rgb,white,s.home.w>0.),1));
   if v.state==0. || s.crew.x<0. {return dot;}
   let delay=s.crew.y;
-  let age=max(0.,select(v.recall,v.time,v.recall<0.)-.6*delay);
-  let climb=smoothstep(0.,1.25,age);
-  let descent=select(smoothstep(0.,${recallDuration},v.time-v.recall),0.,v.recall<0.);
+  let age=max(0.,select(v.recall,v.time,v.recall<0.)-${flight.stagger}*delay);
+  let climb=smoothstep(0.,${flight.climb},age);
+  let descent=select(smoothstep(0.,${flight.recall},v.time-v.recall),0.,v.recall<0.);
   let lift=climb*(1.-descent);
   if lift<=0. {return dot;}
   let site=s.site.xyz;
@@ -104,7 +108,7 @@ fn atlas(s:Seed)->Dot {
   let cube=vec3f(sides.x*cos(spin)+sides.z*sin(spin),sides.y*.91-d*.41,d*.91+sides.y*.41);
   dot.pos=vec4f(radius*orbit+(s.home.xyz-site)*(1.-lift)+cube,mix(s.home.w,1.4,lift));
   // The negative alpha flags satellites for far-side occlusion after projection.
-  dot.color=vec4f(select(white,vec3f(.73,.95,.93),climb<1. || descent>0.),-1);
+  dot.color=vec4f(select(white,${color(palette.launching)},climb<1. || descent>0.),-1);
   return dot;
 }
 
@@ -116,8 +120,8 @@ fn atlas(s:Seed)->Dot {
   let s=seeds[i];
   let g=s.grain;
   let secondary=v.scene==0u && i%4u==3u;
-  let rs=.14*(1.+.2*v.state);
-  var dot=Dot(vec4f(0),vec4f(select(v.accent.rgb,vec3f(1,.98,.91),g.w>.91),1));
+  let rs=${lens.radius}*(1.+${lens.strengthGain}*v.state);
+  var dot=Dot(vec4f(0),vec4f(select(v.accent.rgb,${color(palette.highlight)},g.w>.91),1));
   switch v.scene {
     case 0u: { dot=horizon(seeds[i-u32(secondary)].grain,rs); }
     case 1u: { dot.pos=gravity(g); }

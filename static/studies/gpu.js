@@ -1,6 +1,7 @@
 import {chip,globe} from './forms.js';
 import {paths} from './schwarzschild.js';
 import {shader} from './gpu-shader.js';
+import {rgbChannels} from './scene-settings.js';
 
 export async function createRenderer(grains,crew,studies,onFailure){
   const adapter=await navigator.gpu.requestAdapter();
@@ -40,7 +41,7 @@ export async function createRenderer(grains,crew,studies,onFailure){
     const origins=device.createBuffer({size:mainCount*bytesPerDot,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
     const uniforms=device.createBuffer({size:64,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     const values=new Float32Array(16), integers=new Uint32Array(values.buffer);
-    const colors=studies.map(({color})=>color.slice(1).match(/../g).map(s=>parseInt(s,16)/255));
+    const colors=studies.map(({color})=>rgbChannels(color));
     function group(pipeline,bindings){
       return device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
         entries:bindings.map(([binding,buffer])=>({binding,resource:{buffer}}))});

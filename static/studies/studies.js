@@ -1,10 +1,11 @@
-import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,recallDuration,waveform,chip} from './forms.js';
+import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,waveform,chip} from './forms.js';
+import {palette,flight} from './scene-settings.js';
 import {imageRadius} from './schwarzschild.js';
 
 const studies = [
   {slug:'event-horizon', name:'About me', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
   {slug:'gravity', name:'Projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
-  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
+  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:palette.ocean, description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
   {slug:'echo', name:'Experience', type:'Wave field', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Harmonize','Release'], modes:['Free waves','Harmonic']},
   {slug:'chip', name:'Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
 ];
@@ -134,7 +135,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     }
     if(airborne && mix===1 && cameraDepth<0 && x*x+y*y<1)continue;
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
-    const sphere=sphereSprite(tint??(light>.91?'#fffae9':accent));
+    const sphere=sphereSprite(tint??(light>.91?palette.highlight:accent));
     ctx.globalAlpha=opacity;
     ctx.drawImage(sphere,x-diameter/2,y-diameter/2,diameter,diameter);
   }
@@ -166,7 +167,7 @@ function animate(now){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
-      if(recallAt!==null && time-launchTime-recallAt>=recallDuration){
+      if(recallAt!==null && time-launchTime-recallAt>=flight.recall){
         alternate=false;recallAt=null;controls();
       }
       if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
