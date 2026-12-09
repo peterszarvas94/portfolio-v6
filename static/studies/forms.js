@@ -1,7 +1,7 @@
 const tau = 2*Math.PI;
 export const horizonRadius=.60;
 
-export function horizon([a,b,r,light],i,t,flare){
+export function horizon([a,b,r,light],i,t){
   if(i%3===0){
     const height=2*r-1, radius=horizonRadius*Math.sqrt(1-height*height);
     return [radius*Math.cos(a),horizonRadius*height,radius*Math.sin(a),-.52+.2*light,'#b4aea0'];
@@ -12,7 +12,7 @@ export function horizon([a,b,r,light],i,t,flare){
   const ripple=Math.sin(phase*3-13*radius-t*.09);
   const orbit=radius+r*(.04*ripple+.018*Math.sin(b));
   const height=.035*Math.sin(b)*(.4+r)+.023*ripple;
-  const heat=1-r+.13*ripple+(flare?.14:0);
+  const heat=1-r+.13*ripple;
   const tint=heat>.89?'#e1ddc9':heat>.59?'#baa88b':heat>.29?'#9c8975':'#788080';
   return [orbit*Math.cos(phase),height,orbit*Math.sin(phase),heat*.38+light*.12,tint];
 }

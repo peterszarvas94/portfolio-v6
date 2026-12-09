@@ -1,7 +1,7 @@
 import {horizon,horizonRadius,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
-  {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Warm disc','Cool disc'], modes:['Quiet','Warm']},
+  {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen lens','Restore lens'], modes:['Weak lens','Strong lens']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
@@ -88,6 +88,16 @@ function draw(canvas,index,time,alternate,mini=false) {
       y=y*.988-x*.155;
       x=screenX;
     }
+    // Test visibility before lensing. Magnify the whole face uniformly,
+    // then fall off radially beyond the rim so the arc stays attached.
+    const surfaceDepthSquared=coreRadius*coreRadius-x*x-y*y;
+    const hidden=coreRadius>0 && !corePoint && surfaceDepthSquared>0 &&
+      cameraDepth<Math.sqrt(surfaceDepthSquared);
+    if(vortex && alternate){
+      const radiusSquared=Math.max(horizonRadius*horizonRadius,x*x+y*y);
+      const scale=Math.sqrt(1+.55*.55/radiusSquared);
+      x*=scale;y*=scale;
+    }
     if(mix<1){
       x=origin[offset]+(x-origin[offset])*mix;
       y=origin[offset+1]+(y-origin[offset+1])*mix;
@@ -96,11 +106,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(!mini){
       positions[offset]=x;positions[offset+1]=y;positions[offset+2]=z;
     }
-    if(corePoint && cameraDepth<0)continue;
-    if(coreRadius>0 && !corePoint){
-      const surfaceDepthSquared=coreRadius*coreRadius-x*x-y*y;
-      if(surfaceDepthSquared>0 && cameraDepth<Math.sqrt(surfaceDepthSquared))continue;
-    }
+    if(hidden || (corePoint && cameraDepth<0))continue;
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
     const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1);
