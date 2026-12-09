@@ -177,7 +177,7 @@ function select(){
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
   for(const section of document.querySelectorAll('[data-page]'))section.hidden=section.dataset.page!==study.slug;
-  document.title=`${study.name} — Péter Szarvas`;
+  document.title=`${study.name} — Peter Szarvas`;
   recallAt=null;
   gravityFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;

@@ -1,4 +1,4 @@
-# Péter Szarvas
+# Peter Szarvas
 
 A particle portfolio with five sections and a printable résumé, built as a static site. `static/studies/index.html` supplies the homepage and `/studies/` alias; the résumé template renders to `/cv/`. Caddy serves the files. OpenMono is self-hosted; its license is in `static/fonts/OFL.txt`.
 

@@ -1,3 +1,4 @@
+@import url('/static/site.css');
 @font-face {
   font-family: 'OpenMono';
   src: url('/static/fonts/OpenMono-Regular.woff2') format('woff2');
@@ -39,7 +40,8 @@
   --shadow: #343c3e;
 
   /* Signal colours: actions and state only, never body text. */
-  --amber: #e59c70;
+  --accent: #c7b9a2;
+  --amber: var(--accent);
   --green: var(--amber);
   --red: var(--amber);
 
@@ -111,48 +113,7 @@ a {
   &:focus { top: var(--space-2); }
 }
 
-/* Top controls */
-.page-nav {
-  max-width: var(--measure);
-  margin: 0 auto var(--space-3);
-  font-size: var(--text-small);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-5);
-}
-
-.resume-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-/* Outlined controls and the copper primary action. */
-.btn {
-  /* A 1em line box centres OpenMono caps in every browser; height = 1em + 2 × (pad + 1px border). */
-  --btn-pad: 7px;
-
-  display: inline-flex;
-  align-items: center;
-  gap: .75ch;
-  padding: var(--btn-pad) 1.25ch;
-  font: inherit;
-  line-height: 1;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--shadow);
-  text-decoration: none;
-  cursor: pointer;
-
-  &:hover { color: var(--paper); background: var(--ink); }
-  &:active { border-color: var(--amber); }
-  &:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
-}
-
-.btn-amber { color: var(--paper); background: var(--amber); }
-.btn-green { color: var(--paper); background: var(--green); }
+.resume-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; margin-top: 20px; }
 
 /* Status lamp: hollow when off, lit red when on. */
 .lamp {
@@ -314,7 +275,6 @@ a {
   &.job::before { top: calc(7px + 1px + .5em); }
 
   & p:first-child { display: flex; }
-  & .btn { font-weight: var(--bold); }
 }
 
 /* Homepage extras, screen only */
@@ -577,7 +537,7 @@ a {
     align-items: start;
     column-gap: var(--space-6);
 
-    & .page-nav { grid-column: 1; grid-row: 1; width: 100%; margin: 0 0 var(--space-3); }
+    & .site-header { grid-column: 1 / -1; }
     & .paper { grid-column: 1; grid-row: 2; width: 100%; margin: 0; }
     & .colophon { grid-column: 1; grid-row: 3; width: 100%; margin: var(--space-4) 0 0; }
   }
@@ -613,7 +573,7 @@ a {
   background: url('/static/studies/marks/afterglow-copperline.svg') center / contain no-repeat;
 }
 .identity { padding-bottom: var(--space-5); border-bottom: 1px solid var(--shadow); }
-.identity .aside, .dates, .btn, .badge, .version-picker, address, .site { font-family: var(--font); }
+.identity .aside, .dates, .badge, .version-picker, address, .site { font-family: var(--font); }
 .identity .aside { color: var(--amber); }
 .rail { color: var(--shadow); }
 .job::before { border-color: var(--amber); }
@@ -624,8 +584,13 @@ a { text-decoration-color: var(--amber); }
 ::selection { color: var(--canvas); background: var(--amber); }
 
 @media screen {
-  .resume-actions { width: 100%; gap: 8px; }
-  .resume-actions a:first-child { margin-right: auto; }
+  body { box-sizing: border-box; width: min(var(--site-width), 100%); margin: auto; padding: 0 var(--site-edge) 48px; }
+  .paper { max-width: none; padding: 0; border: 0; background: transparent; }
+  .colophon { max-width: none; }
+  .identity { margin-top: 24px; padding: clamp(22px, 4vw, 72px); border: 1px solid var(--site-line); background-color: #080e10; }
+  .identity h1 { font-weight: 550; letter-spacing: -.075em; }
+  .identity h1::before { display: none; }
+
   .identity {
     background: linear-gradient(90deg, transparent 97%, #73888510 97%) right top / 36px 36px,
                 linear-gradient(transparent 97%, #73888510 97%) right top / 36px 36px;
@@ -686,7 +651,7 @@ a { text-decoration-color: var(--amber); }
   .stage > h2 { color: var(--amber); }
 
   /* The story and the call to action stay on screen. */
-  .page-nav, .skip-link, .next, .typesheet, .home-extra, .colophon { display: none; }
+  .screen-title, .resume-actions, .skip-link, .next, .typesheet, .home-extra, .colophon { display: none; }
   /* Links stay clickable in the PDF but print as plain text. */
   a { text-decoration: none; }
 
