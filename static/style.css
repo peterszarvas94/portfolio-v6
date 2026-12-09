@@ -253,14 +253,6 @@ a {
 
 /* Print: zero page margin leaves no room for browser headers/footers; .paper carries the spacing. */
 .identity h1 { line-height: 1; letter-spacing: -.065em; }
-.identity h1::before {
-  content: "";
-  display: block;
-  width: 42px;
-  height: 42px;
-  margin-bottom: .2em;
-  background: url('/static/studies/marks/afterglow-copperline.svg') center / contain no-repeat;
-}
 .identity { padding-bottom: var(--space-5); border-bottom: 1px solid var(--shadow); }
 .identity .aside, .dates, .version-picker, address, .site { font-family: var(--font); }
 .identity .aside { color: var(--amber); }
@@ -275,7 +267,6 @@ a { text-decoration-color: var(--amber); }
   .colophon { max-width: none; }
   .identity { margin-top: 24px; padding: clamp(22px, 4vw, 72px); border: 1px solid var(--site-line); background-color: #080e10; }
   .identity h1 { font-weight: 550; letter-spacing: -.075em; }
-  .identity h1::before { display: none; }
 
   .identity {
     background: linear-gradient(90deg, transparent 97%, #73888510 97%) right top / 36px 36px,
@@ -319,11 +310,11 @@ a { text-decoration-color: var(--amber); }
 @media print {
   :root {
     color-scheme: light;
-    --ink: #172022;
+    --ink: #000;
     --paper: #fff;
-    --muted: #465453;
-    --amber: #8c492a;
-    --shadow: #caced0;
+    --muted: var(--ink);
+    --accent: var(--ink);
+    --shadow: var(--ink);
     --canvas: #fff;
     --text-title: 24pt;
     --text-heading: 12pt;
@@ -349,7 +340,6 @@ a { text-decoration-color: var(--amber); }
 
   .print-only { display: inline; }
   .identity { border-bottom: 1pt solid var(--amber); margin-bottom: 9pt; padding-bottom: 7pt; }
-  .identity h1::before { display: inline-block; vertical-align: middle; width: 23pt; height: 23pt; margin: 0 6pt 0 0; }
   #work-experience h2, .projects h2 { color: var(--amber); }
 
   /* The story and the call to action stay on screen. */
