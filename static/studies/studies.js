@@ -1,4 +1,4 @@
-import {probe,gravity,globe,waveform,chip} from './forms.js';
+import {probe,starRelay,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
   {slug:'probe', name:'Who am I?', type:'Survey probe', form:probe, color:'#a9cfff', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Turn probe','Front view'], modes:['Survey','Side view']},
@@ -7,6 +7,9 @@ const studies = [
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
 ];
+const networkIntro={...studies[0],slug:'star-relay',type:'Star relay',form:starRelay,color:'#ffcd86',action:['Boost signal','Normal speed'],modes:['Cruise','Fast relay']};
+let intro=studies[0];
+function studyAt(index){return index===0?intro:studies[index]}
 const $ = selector => document.querySelector(selector);
 const tau = Math.PI * 2;
 let seed = 41;
@@ -41,7 +44,8 @@ function draw(canvas,index,time,alternate,mini=false) {
   const ctx=canvas.getContext('2d');
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,w,h);
-  const accent=studies[index].color;
+  const study=studyAt(index);
+  const accent=study.color;
   for(const [a,b,size] of stars){
     ctx.fillStyle=size>.9?'#b4c6bc99':'#96ada657';
     ctx.fillRect(a/tau*w,b/tau*h,size+.3,size+.3);
@@ -57,7 +61,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
-    let [x,y,z]=studies[index].form(grain,i,time,alternate);
+    let [x,y,z]=study.form(grain,i,time,alternate);
     if(mix<1){
       x=origin[offset]+(x-origin[offset])*mix;
       y=origin[offset+1]+(y-origin[offset+1])*mix;
@@ -108,7 +112,14 @@ function motion(){
 function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
-  const study=studies[index];alternate=false;
+  if(index===0)intro=location.hash==='#star-relay'?networkIntro:studies[0];
+  const study=studyAt(index);alternate=false;
+  const compare=$('#compare');
+  compare.hidden=index!==0;
+  compare.href=intro===networkIntro?'#probe':'#star-relay';
+  compare.textContent=intro===networkIntro?'Try survey probe':'Try star relay';
+  cards[0].href='#'+intro.slug;
+  draw(cards[0].querySelector('canvas'),0,0,false,true);
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
   $('#title').textContent=study.name==='Independent projects'?'Independent\nprojects':study.name;
@@ -119,8 +130,9 @@ function select(){
   controls();
 }
 function controls(){
-  $('#action').textContent=studies[index].action[Number(alternate)]+'　↗';
-  $('#mode').textContent='MODE / '+studies[index].modes[Number(alternate)].toUpperCase();
+  const study=studyAt(index);
+  $('#action').textContent=study.action[Number(alternate)]+'　↗';
+  $('#mode').textContent='MODE / '+study.modes[Number(alternate)].toUpperCase();
   render();
 }
 function beginMorph(){

@@ -41,6 +41,38 @@ export function probe([a,b,r],i,t,alternate){
   return [horizontal*.97+vertical*.24,vertical*.97-horizontal*.24,part<46?-.33+v*.65:depth+.35];
 }
 
+// Coordinates and halo radii in the sky chart's projection.
+const stations=[
+  [-1.34,.42,.12],[-.83,-.44,.15],[-.13,.14,.23],
+  [.32,-.79,.11],[1.29,-.31,.17],[.91,.73,.13]
+];
+const routes=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,2],[2,0]];
+export function starRelay([a,b,r],i,t,alternate){
+  const phase=(t*(alternate?.92:.43)+.4)%routes.length;
+  const hop=Math.floor(phase);
+  let x,y,shade;
+  if(i%100<63){
+    const [cx,cy,radius]=stations[i%stations.length];
+    const halo=i%7<2;
+    const spread=halo?radius*(1+r*.09):radius*r**2.5;
+    x=cx+spread*Math.cos(a);
+    y=cy+spread*Math.sin(a)*(halo?.61:1);
+    shade=halo?-.35:1-r;
+  }else{
+    const packet=i%100>=92;
+    const edge=packet?hop:i%routes.length;
+    const [from,to]=routes[edge];
+    const [ax,ay]=stations[from], [bx,by]=stations[to];
+    const u=packet?Math.max(0,phase-hop-.12*r):r;
+    const arc=.10*Math.sin(Math.PI*u);
+    const width=packet?.022:.008;
+    x=ax+(bx-ax)*u-(by-ay)*arc+width*Math.cos(b);
+    y=ay+(by-ay)*u+(bx-ax)*arc+width*Math.sin(b);
+    shade=packet?1.4:-.87;
+  }
+  return [x+.023*Math.sin(t*.31+y),y+.025*Math.cos(t*.32+x),shade];
+}
+
 export function gravity([a,b,r],i,t,alternate) {
   const radius=1+.22*Math.cos(3*a+t*.28)+(.23+.09*Math.sin(2*a))*Math.cos(b);
   const orbit=a+t*.12;
