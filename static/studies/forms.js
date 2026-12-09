@@ -76,18 +76,20 @@ export function waveform([a,b,r],i,t,alternate){
   return [x,y-x*.10+.009*Math.sin(b),strand*.32,pulse*.45];
 }
 
-export function globe([a,b,r],i,t,alternate){
+export function globePoint(lon,lat){
+  const height=Math.sin(lat),radius=Math.cos(lat),angle=lon+.28;
+  const x=radius*Math.sin(angle),z=radius*Math.cos(angle);
+  const y=-height*.98+z*.18, tilt=-.15;
+  return [x*Math.cos(tilt)-y*Math.sin(tilt),y*Math.cos(tilt)+x*Math.sin(tilt),z*.98+height*.18];
+}
+
+export function globe([a,b,r],i){
   if(!atlas[i]){
     const lon=a-Math.PI;
     let lat=Math.asin(2*r-1);
     const land=continents.some(poly=>contains(poly,lon*360/tau,lat*360/tau));
     if(!land) lat=Math.round(lat*9)/9;
-    atlas[i]=[lon,Math.sin(lat),Math.cos(lat),land];
+    atlas[i]=[...globePoint(lon,lat),land?.25:-.68];
   }
-  const [lon,height,radius,land]=atlas[i];
-  const angle=lon+.28;
-  const x=radius*Math.sin(angle),z=radius*Math.cos(angle);
-  const y=-height*.98+z*.18;
-  const tilt=alternate?.65:-.15;
-  return [x*Math.cos(tilt)-y*Math.sin(tilt),y*Math.cos(tilt)+x*Math.sin(tilt),z*.98+height*.18,land?.25:-.68];
+  return atlas[i];
 }
