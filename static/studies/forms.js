@@ -83,7 +83,7 @@ export function globePoint(lon,lat){
   return [x*Math.cos(tilt)-y*Math.sin(tilt),y*Math.cos(tilt)+x*Math.sin(tilt),z*.98+height*.18];
 }
 
-export function globe([a,b,r],i){
+export function globe([a,b,r],i,t,pulsing){
   if(!atlas[i]){
     const lon=a-Math.PI;
     let lat=Math.asin(2*r-1);
@@ -91,5 +91,9 @@ export function globe([a,b,r],i){
     if(!land) lat=Math.round(lat*9)/9;
     atlas[i]=[...globePoint(lon,lat),land?.25:-.68];
   }
-  return atlas[i];
+  if(!pulsing)return atlas[i];
+  const [x,y,z,shade]=atlas[i];
+  // A crest travels through the existing dots once per revolution in longitude.
+  const pulse=((1+Math.cos(a-Math.PI-t*.7))*.5)**14;
+  return [x,y,z,shade+1.65*pulse,undefined,1+.9*pulse];
 }

@@ -1,11 +1,10 @@
 import {horizon,schwarzschildRadius,gravity,globe,waveform,chip} from './forms.js';
 import {imageRadius} from './schwarzschild.js';
-import {drawTraffic} from './traffic.js';
 
 const studies = [
   {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen gravity','Restore gravity'], modes:['Normal gravity','Stronger gravity']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
-  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Show traffic','Hide traffic'], modes:['Atlas','Traffic']},
+  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Start pulse','Stop pulse'], modes:['Atlas','Pulse']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
 ];
@@ -76,7 +75,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
-    const [px,py,pz,shade,tint]=study.form(secondary?grains[i-1]:grain,i,time,state);
+    const [px,py,pz,shade,tint,sizeScale=1]=study.form(secondary?grains[i-1]:grain,i,time,state);
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
@@ -104,12 +103,11 @@ function draw(canvas,index,time,alternate,mini=false) {
     }
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
-    const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1);
+    const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1)*sizeScale;
     ctx.globalAlpha=opacity;
     ctx.fillRect(x,y,size,size);
   }
   ctx.globalAlpha=1;
-  if(study.form===globe && alternate && !mini && mix===1)drawTraffic(ctx,time,cy,sy,cp,sp);
   if(!mini){painted=true;if(progress===1)origin=null}
   if(!mini){
     const markerX=w*.32/unit;
