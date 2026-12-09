@@ -1,6 +1,6 @@
 const tau = 2*Math.PI;
 
-export function parallax([a,b,r,light],i,t,angle){
+export function parallax([a,b,r,light],i,t){
   // Two depth bands share a projection: jitter along the sightline vanishes
   // when viewed head-on and spreads into two soft sheaves when turned.
   const layer=i%2?1:-1;
@@ -11,18 +11,17 @@ export function parallax([a,b,r,light],i,t,angle){
   const x=radius*contour*Math.cos(phase);
   const y=radius*contour*Math.sin(phase);
   const depth=layer*(.42+.33*Math.sin(2*phase)+.3*Math.cos(b));
-  const projected=x*Math.cos(angle)+depth*Math.sin(angle);
-  return [projected*.96+y*.27,y*.96-projected*.27,.2*layer+.2*light,
+  return [x*.96+y*.27,y*.96-x*.27,depth,.2*layer+.2*light,
     layer>0?'#d8dcce':'#83b4af'];
 }
 
 export function gravity([a,b,r],i,t,alternate) {
   const radius=1+.22*Math.cos(3*a+t*.28)+(.23+.09*Math.sin(2*a))*Math.cos(b);
-  const orbit=a+t*.12;
+  const orbit=a;
   const x=radius*Math.cos(orbit), z=radius*Math.sin(orbit);
   const height=.48*Math.sin(2*a+t*.3)+(alternate?.46:.27)*Math.sin(b);
   const v=height*.91+z*.45;
-  return [x*.905+v*.426,v*.905-x*.426,z*.7+r*.17];
+  return [x*.905+v*.426,v*.905-x*.426,z*.91-height*.45,r*.17];
 }
 
 // Simplified coastlines in longitude/latitude; ocean points form parallels.
@@ -59,9 +58,10 @@ export function chip([a,b,r,light],i,t,alternate){
     z=Math.round(z*35)/35;
   }
   const spacing=(alternate?.16:.53)+.07*Math.sin(t*.8);
-  const yaw=.68+.12*Math.sin(t*.45);
+  const yaw=.68;
   const depth=z*Math.cos(yaw)-x*Math.sin(yaw);
-  return [x*Math.cos(yaw)+z*Math.sin(yaw),depth*.47+(.85-layer)*spacing+.024*(b/tau),light*.48+depth*.33];
+  const height=(.85-layer)*spacing+.024*(b/tau);
+  return [x*Math.cos(yaw)+z*Math.sin(yaw),depth*.47+height*.88,depth*.88-height*.47,light*.4];
 }
 
 export function waveform([a,b,r],i,t,alternate){
@@ -71,7 +71,7 @@ export function waveform([a,b,r],i,t,alternate){
   const envelope=Math.exp(-.65*x*x);
   const y=Math.sin(phase)*envelope*(.69+.14*strand)+strand*.15;
   const pulse=Math.cos(x*3-t*2)**8;
-  return [x,y-x*.10+.009*Math.sin(b),strand*.4+pulse*.45];
+  return [x,y-x*.10+.009*Math.sin(b),strand*.32,pulse*.45];
 }
 
 export function globe([a,b,r],i,t,alternate){
@@ -83,9 +83,9 @@ export function globe([a,b,r],i,t,alternate){
     atlas[i]=[lon,Math.sin(lat),Math.cos(lat),land];
   }
   const [lon,height,radius,land]=atlas[i];
-  const angle=lon+t*.13+.28;
+  const angle=lon+.28;
   const x=radius*Math.sin(angle),z=radius*Math.cos(angle);
   const y=-height*.98+z*.18;
   const tilt=alternate?.65:-.15;
-  return [x*Math.cos(tilt)-y*Math.sin(tilt),y*Math.cos(tilt)+x*Math.sin(tilt),z*.7+(land?.25:-.68)];
+  return [x*Math.cos(tilt)-y*Math.sin(tilt),y*Math.cos(tilt)+x*Math.sin(tilt),z*.98+height*.18,land?.25:-.68];
 }

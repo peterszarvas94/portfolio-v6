@@ -8,7 +8,7 @@ const studies = [
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
 ];
 const restingAngle=.59;
-let angle=restingAngle, drag=null;
+let angle=restingAngle, pitch=0, drag=null;
 const $ = selector => document.querySelector(selector);
 const tau = Math.PI * 2;
 let seed = 41;
@@ -57,11 +57,17 @@ function draw(canvas,index,time,alternate,mini=false) {
   ctx.fillStyle=haze; ctx.fillRect(-2,-2,4,4);
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
-  const view=index===0?(mini?restingAngle:angle):alternate;
+  const yaw=mini?(index===0?restingAngle:0):angle;
+  const tilt=mini?0:pitch;
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
-    let [x,y,z,tint]=study.form(grain,i,time,view);
+    const [px,py,pz,shade,tint]=study.form(grain,i,time,alternate);
+    const depth=pz*cy-px*sy;
+    let x=px*cy+pz*sy;
+    let y=py*cp-depth*sp;
+    let z=shade+.55*(depth*cp+py*sp);
     if(mix<1){
       x=origin[offset]+(x-origin[offset])*mix;
       y=origin[offset+1]+(y-origin[offset+1])*mix;
@@ -98,7 +104,11 @@ const cards=studies.map((study,i)=>{
 function render(){draw($('#scene'),index,time,alternate)}
 function animate(now){
   if(now-last>=33){
-    if(last)time+=Math.min(now-last,100)/1000;
+    if(last){
+      const elapsed=Math.min(now-last,100)/1000;
+      time+=elapsed;
+      if(!drag && !(index===0 && alternate))angle=(angle+elapsed*.15)%tau;
+    }
     last=now;render();
   }
   frame=requestAnimationFrame(animate);
@@ -113,8 +123,7 @@ function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
-  angle=restingAngle;drag=null;
-  $('#scene').classList.toggle('turnable',index===0);
+  angle=index===0?restingAngle:0;pitch=0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
   $('#title').textContent=study.name==='Independent projects'?'Independent\nprojects':study.name;
@@ -136,22 +145,23 @@ function beginMorph(){
 }
 $('#action').onclick=()=>{
   beginMorph();alternate=!alternate;
-  angle=alternate?0:restingAngle;
+  if(index===0){angle=alternate?0:restingAngle;pitch=0}
   controls();
 };
 const scene=$('#scene');
 scene.onpointerdown=e=>{
-  if(index!==0||!e.isPrimary||e.button!==0)return;
-  drag={id:e.pointerId,x:e.clientX,angle};
+  if(!e.isPrimary||e.button!==0)return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pitch};
   scene.setPointerCapture(e.pointerId);
 };
 scene.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId)return;
   origin=null;
-  angle=Math.max(-1.25,Math.min(1.25,drag.angle+(e.clientX-drag.x)*.009));
-  if(Math.abs(angle)<.045)angle=0;
-  alternate=angle===0;
-  controls();
+  angle=drag.angle+(e.clientX-drag.x)*.009;
+  pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,drag.pitch-(e.clientY-drag.y)*.009));
+  if(index===0 && alternate && (angle!==0||pitch!==0)){
+    alternate=false;controls();
+  }else render();
 };
 scene.onlostpointercapture=()=>{drag=null};
 $('#motion').onclick=()=>{paused=!paused;motion()};
