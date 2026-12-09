@@ -1,5 +1,5 @@
 // The URL also works as an expanded page when native fullscreen needs a user gesture.
-export function setupFullscreen(stage){
+export function setupFullscreen(stage,onChange){
   const button=stage.querySelector('#expand');
   const field=stage.querySelector('.field');
   const toolbar=stage.querySelector('.coordinates');
@@ -16,6 +16,7 @@ export function setupFullscreen(stage){
     for(const animation of animations)animation.cancel();
     animations=[];
     stage.toggleAttribute('data-full',expanded);
+    onChange();
     for(const el of background)el.inert=expanded;
     button.title=expanded?'Exit fullscreen':'Fullscreen';
     button.setAttribute('aria-label',button.title);

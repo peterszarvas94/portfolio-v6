@@ -11,6 +11,7 @@ const studies = [
   {slug:'chip', name:'Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
 ];
 let angle=0, pitch=0, drag=null;
+let zoom=1;
 const $ = selector => document.querySelector(selector);
 const tau = Math.PI * 2;
 let seed = 41;
@@ -73,7 +74,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
   }
   const study=studies[index];
-  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
+  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9))*(mini?1:zoom);
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
@@ -251,19 +252,47 @@ $('#action').onclick=()=>{
   controls();
 };
 const scene=$('.field');
+const zoomInput=$('#zoom');
+const pointers=new Map();
+let pinch=null;
+function setZoom(value){
+  zoomInput.value=value;
+  zoom=zoomInput.valueAsNumber;
+  const reading=zoom.toFixed(2)+'×';
+  $('#zoom-reading').textContent=reading;
+  zoomInput.setAttribute('aria-valuetext',reading);
+  render();
+}
+zoomInput.oninput=()=>setZoom(zoomInput.valueAsNumber);
+function separation(){
+  const [a,b]=pointers.values();
+  return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+}
+function startDrag(id,point){drag={id,x:point.x,y:point.y,angle,pitch}}
 scene.onpointerdown=e=>{
-  if(!e.isPrimary||e.button!==0)return;
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pitch};
+  if(e.button!==0 || pointers.size>=2)return;
+  if(pointers.size && (!scene.closest('[data-full]') || e.pointerType!=='touch'))return;
+  const point={x:e.clientX,y:e.clientY};
+  pointers.set(e.pointerId,point);
   scene.setPointerCapture(e.pointerId);
+  if(pointers.size===2)pinch={distance:separation(),zoom};
+  else startDrag(e.pointerId,point);
 };
 scene.onpointermove=e=>{
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch){setZoom(pinch.zoom*separation()/pinch.distance);return}
   if(!drag||drag.id!==e.pointerId)return;
   origin=null;
   angle=drag.angle+(e.clientX-drag.x)*.009;
   pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,drag.pitch-(e.clientY-drag.y)*.009));
   render();
 };
-scene.onlostpointercapture=()=>{drag=null};
+scene.onlostpointercapture=e=>{
+  if(!pointers.delete(e.pointerId))return;
+  pinch=null;drag=null;
+  for(const [id,point] of pointers)startDrag(id,point);
+};
 $('#motion').onclick=()=>{paused=!paused;motion()};
 preference.onchange=()=>{paused=preference.matches;motion()};
 history.scrollRestoration='manual';
@@ -298,5 +327,8 @@ function fallback(reason){
 }
 new ResizeObserver(redraw).observe(document.body);
 new ResizeObserver(render).observe($('.field'));
-setupFullscreen($('.stage'));
+setupFullscreen($('.stage'),()=>{
+  pointers.clear();pinch=null;drag=null;
+  setZoom(1);
+});
 select();motion();scrollToTop();
