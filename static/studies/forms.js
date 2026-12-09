@@ -16,39 +16,11 @@ export function horizon([a,b,r,light],i,t,strong){
   return [orbit*Math.cos(phase),height,orbit*Math.sin(phase),heat*.55+light*.12,tint];
 }
 
-// Integrate each orbit in its own plane. Central gravity conserves angular
-// momentum; mild radial damping lets the expanded cloud settle.
-export function advanceOrbits(orbits,grains,elapsed,weak,settle=false){
-  const mass=weak?.64:1;
-  for(let i=0;i<grains.length;i++){
-    const [phase,,r]=grains[i];
-    const home=.27+.70*r;
-    const orbit=orbits[i]??={radius:home,phase,speed:0};
-    if(settle){
-      orbit.radius=home/mass;orbit.speed=0;
-      continue;
-    }
-    const steps=Math.ceil(elapsed/.012);
-    for(let n=0;n<steps;n++){
-      const dt=elapsed/steps, radius=orbit.radius;
-      const acceleration=(home/radius-mass)/(radius*radius)-.85*orbit.speed;
-      orbit.speed+=dt*acceleration;
-      orbit.radius+=dt*orbit.speed;
-      orbit.phase+=dt*Math.sqrt(home)/(radius*orbit.radius);
-    }
-  }
-}
-
-export function gravity([a,b,r],i,t,alternate,orbit) {
-  const phase=orbit?.phase??a;
-  const home=.27+.70*r;
-  const spread=(orbit?.radius??home)/home;
-  // Keep the twisted ribbon as the centerline. The orbit response opens
-  // its cross-section instead of replacing the ribbon with a flat disc.
-  const width=1+(spread-1)*(1+r);
-  const radius=1+.22*Math.cos(3*phase+t*.28)+width*(.23+.09*Math.sin(2*phase))*Math.cos(b);
-  const x=radius*Math.cos(phase), z=radius*Math.sin(phase);
-  const height=.48*Math.sin(2*phase+t*.3)+width*.27*Math.sin(b);
+export function gravity([a,b,r],i,t,alternate) {
+  const radius=1+.22*Math.cos(3*a+t*.28)+(.23+.09*Math.sin(2*a))*Math.cos(b);
+  const orbit=a;
+  const x=radius*Math.cos(orbit), z=radius*Math.sin(orbit);
+  const height=.48*Math.sin(2*a+t*.3)+(alternate?.46:.27)*Math.sin(b);
   const v=height*.91+z*.45;
   return [x*.905+v*.426,v*.905-x*.426,z*.91-height*.45,r*.17];
 }
