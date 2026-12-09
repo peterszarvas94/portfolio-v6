@@ -1,5 +1,21 @@
 const tau = 2*Math.PI;
 
+export function parallax([a,b,r,light],i,t,angle){
+  // Two depth bands share a projection: jitter along the sightline vanishes
+  // when viewed head-on and spreads into two soft sheaves when turned.
+  const layer=i%2?1:-1;
+  const ring=Math.floor(r*6);
+  const radius=.49+ring*.115+.012*Math.sin(b);
+  const phase=a+.045*Math.sin(t*.25);
+  const contour=1+.13*Math.cos(3*phase-.5);
+  const x=radius*contour*Math.cos(phase);
+  const y=radius*contour*Math.sin(phase);
+  const depth=layer*(.42+.33*Math.sin(2*phase)+.3*Math.cos(b));
+  const projected=x*Math.cos(angle)+depth*Math.sin(angle);
+  return [projected*.96+y*.27,y*.96-projected*.27,.2*layer+.2*light,
+    layer>0?'#d8dcce':'#83b4af'];
+}
+
 export function galaxy([a,b,r,light],i,t,alternate){
   const core=i%5===0;
   const radius=core?.37*r**1.5:1.55*r**.84;

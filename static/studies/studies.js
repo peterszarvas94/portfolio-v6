@@ -1,4 +1,4 @@
-import {galaxy,probe,starRelay,gravity,globe,waveform,chip} from './forms.js';
+import {parallax,galaxy,probe,starRelay,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
   {slug:'probe', name:'Who am I?', type:'Survey probe', form:probe, color:'#a9cfff', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Turn probe','Front view'], modes:['Survey','Side view']},
@@ -9,8 +9,11 @@ const studies = [
 ];
 const networkIntro={...studies[0],slug:'star-relay',type:'Star relay',form:starRelay,color:'#ffcd86',action:['Boost signal','Normal speed'],modes:['Cruise','Fast relay']};
 const galaxyIntro={...studies[0],slug:'galaxy',type:'Spiral galaxy',form:galaxy,color:'#b9b1ff',action:['Tilt galaxy','Disc view'],modes:['Disc','Edge-on']};
-const intros=[galaxyIntro,studies[0],networkIntro];
-let intro=galaxyIntro;
+const parallaxIntro={...studies[0],slug:'parallax',type:'Parallax',form:parallax,color:'#b9d1c4',action:['Align clouds','Turn apart'],modes:['Offset','Aligned']};
+const intros=[parallaxIntro,galaxyIntro,studies[0],networkIntro];
+let intro=parallaxIntro;
+const restingAngle=.59;
+let angle=restingAngle, drag=null;
 function studyAt(index){return index===0?intro:studies[index]}
 const $ = selector => document.querySelector(selector);
 const tau = Math.PI * 2;
@@ -60,10 +63,11 @@ function draw(canvas,index,time,alternate,mini=false) {
   ctx.fillStyle=haze; ctx.fillRect(-2,-2,4,4);
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
+  const view=study===parallaxIntro?(mini?restingAngle:angle):alternate;
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
-    let [x,y,z,tint]=study.form(grain,i,time,alternate);
+    let [x,y,z,tint]=study.form(grain,i,time,view);
     if(mix<1){
       x=origin[offset]+(x-origin[offset])*mix;
       y=origin[offset+1]+(y-origin[offset+1])*mix;
@@ -114,8 +118,10 @@ function motion(){
 function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
-  if(index===0)intro=intros.find(s=>location.hash==='#'+s.slug)??galaxyIntro;
+  if(index===0)intro=intros.find(s=>location.hash==='#'+s.slug)??parallaxIntro;
   const study=studyAt(index);alternate=false;
+  angle=restingAngle;drag=null;
+  $('#scene').classList.toggle('turnable',study===parallaxIntro);
   const compare=$('#compare');
   compare.hidden=index!==0;
   const next=intros[(intros.indexOf(intro)+1)%intros.length];
@@ -142,7 +148,26 @@ function beginMorph(){
   origin=painted&&!paused?positions.slice():null;
   morphStart=time;
 }
-$('#action').onclick=()=>{beginMorph();alternate=!alternate;controls()};
+$('#action').onclick=()=>{
+  beginMorph();alternate=!alternate;
+  angle=alternate?0:restingAngle;
+  controls();
+};
+const scene=$('#scene');
+scene.onpointerdown=e=>{
+  if(studyAt(index)!==parallaxIntro||!e.isPrimary||e.button!==0)return;
+  drag={id:e.pointerId,x:e.clientX,angle};
+  scene.setPointerCapture(e.pointerId);
+};
+scene.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  origin=null;
+  angle=Math.max(-1.25,Math.min(1.25,drag.angle+(e.clientX-drag.x)*.009));
+  if(Math.abs(angle)<.045)angle=0;
+  alternate=angle===0;
+  controls();
+};
+scene.onlostpointercapture=()=>{drag=null};
 $('#motion').onclick=()=>{paused=!paused;motion()};
 preference.onchange=()=>{paused=preference.matches;motion()};
 addEventListener('hashchange',()=>{
