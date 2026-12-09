@@ -1,20 +1,22 @@
 const tau = 2*Math.PI;
-export const horizonRadius=.60;
+export const horizonRadius=.42;
 
 export function horizon([a,b,r,light],i,t){
-  if(i%3===0){
+  if(i%12===0){
     const height=2*r-1, radius=horizonRadius*Math.sqrt(1-height*height);
-    return [radius*Math.cos(a),horizonRadius*height,radius*Math.sin(a),-.52+.2*light,'#b4aea0'];
+    return [radius*Math.cos(a),horizonRadius*height,radius*Math.sin(a),-.76+.16*light,'#777471'];
   }
-  const radius=horizonRadius+1.01*r**1.5;
+  const radius=horizonRadius+1.18*r**1.6;
   const phase=a+t*.12/radius**1.5;
   // Differential rotation draws ripples in the gas into spiral filaments.
   const ripple=Math.sin(phase*3-13*radius-t*.09);
-  const orbit=radius+r*(.04*ripple+.018*Math.sin(b));
-  const height=.035*Math.sin(b)*(.4+r)+.023*ripple;
+  // Concentrate stars in winding lanes that become visible from either pole.
+  const lane=Math.sin(38*radius+phase*2+.6*ripple);
+  const orbit=radius+r*(.037*lane+.035*ripple+.009*Math.sin(b));
+  const height=.014*Math.sin(b)+.01*ripple;
   const heat=1-r+.13*ripple;
-  const tint=heat>.89?'#e1ddc9':heat>.59?'#baa88b':heat>.29?'#9c8975':'#788080';
-  return [orbit*Math.cos(phase),height,orbit*Math.sin(phase),heat*.38+light*.12,tint];
+  const tint=heat>.86?'#fff5ce':heat>.58?'#e5bf83':heat>.28?'#b38959':'#88725b';
+  return [orbit*Math.cos(phase),height,orbit*Math.sin(phase),heat*.55+light*.12,tint];
 }
 
 export function gravity([a,b,r],i,t,alternate) {

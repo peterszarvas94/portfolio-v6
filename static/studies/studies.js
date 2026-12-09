@@ -48,7 +48,8 @@ function draw(canvas,index,time,alternate,mini=false) {
     ctx.fillStyle=size>.9?'#b4c6bc99':'#96ada657';
     ctx.fillRect(a/tau*w,b/tau*h,size+.3,size+.3);
   }
-  const unit=Math.min(w/3.5,h/(mini?2.45:2.9));
+  const vortex=study.form===horizon;
+  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
   ctx.translate(w*.51,h*.51);
   ctx.scale(unit,unit);
   const haze=ctx.createRadialGradient(0,0,.03,0,0,1.7);
@@ -57,8 +58,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
-  const vortex=study.form===horizon;
-  const tilt=(mini?0:pitch)-(vortex?.16:0);
+  const tilt=mini?0:pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
   const coreRadius=vortex?horizonRadius*mix:0;
   for(let i=0;i<grains.length;i++){
@@ -70,19 +70,19 @@ function draw(canvas,index,time,alternate,mini=false) {
     let y=py*cp-depth*sp;
     const cameraDepth=depth*cp+py*sp;
     let z=shade+.55*cameraDepth;
-    const corePoint=vortex && i%3===0;
+    const corePoint=vortex && i%12===0;
     if(corePoint)z+=(-.45*x-.65*y+.25*cameraDepth)/horizonRadius;
     if(vortex && !corePoint){
-      // The near disc crosses the frame; light from its far side bends
-      // over the core, with a fainter secondary image passing underneath.
-      if(depth<0){
+      // Direct light projects as a band, ellipse or annulus. Lensed light
+      // circles the shadow edge-on and joins the disc as the pole turns in.
+      if(i%2===1){
         const radius=Math.hypot(px,pz);
-        const secondary=i%7===0;
-        // The inner orbit projects onto the sphere's silhouette exactly.
-        // Outer orbits spread away from it to give the arch its thickness.
-        const rimHeight=horizonRadius+(radius-horizonRadius)*(.24+.76*Math.abs(sp));
-        y=(secondary?-1:1)*depth/radius*rimHeight+py*cp;
-        if(secondary)z-=.75;
+        const faceOn=Math.abs(sp);
+        const spread=radius-horizonRadius;
+        x*= (horizonRadius+spread*(.32+.68*faceOn))/radius;
+        y=depth/radius*(horizonRadius+spread*(.24+.76*faceOn))+py*cp;
+        // At an oblique angle the front disc outshines the near lensed arc.
+        z-=Math.max(0,-depth*sp/radius)*Math.abs(cp)*3.2;
       }
       const screenX=x*.988+y*.155;
       y=y*.988-x*.155;
