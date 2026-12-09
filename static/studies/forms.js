@@ -1,18 +1,11 @@
 const tau = 2*Math.PI;
 
-export function parallax([a,b,r,light],i,t){
-  // Two depth bands share a projection: jitter along the sightline vanishes
-  // when viewed head-on and spreads into two soft sheaves when turned.
-  const layer=i%2?1:-1;
-  const ring=Math.floor(r*6);
-  const radius=.49+ring*.115+.012*Math.sin(b);
-  const phase=a+.045*Math.sin(t*.25);
-  const contour=1+.13*Math.cos(3*phase-.5);
-  const x=radius*contour*Math.cos(phase);
-  const y=radius*contour*Math.sin(phase);
-  const depth=layer*(.42+.33*Math.sin(2*phase)+.3*Math.cos(b));
-  return [x*.96+y*.27,y*.96-x*.27,depth,.2*layer+.2*light,
-    layer>0?'#d8dcce':'#83b4af'];
+export function horizon([a,b,r],i){
+  const diffuse=i%5===0;
+  const radius=diffuse?1.42*Math.sqrt(r):.03+.53*r*r;
+  const offset=diffuse?0:.14;
+  return [radius*Math.cos(a)-offset,radius*Math.sin(a)-offset,
+    radius*.55*Math.sin(b),diffuse?-.72:-.2,diffuse?'#889fad':'#dce9e7'];
 }
 
 export function gravity([a,b,r],i,t,alternate) {

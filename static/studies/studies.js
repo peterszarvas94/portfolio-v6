@@ -1,14 +1,13 @@
-import {parallax,gravity,globe,waveform,chip} from './forms.js';
+import {horizon,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
-  {slug:'parallax', name:'Who am I?', type:'Parallax', form:parallax, color:'#b9d1c4', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Align clouds','Turn apart'], modes:['Offset','Aligned']},
+  {slug:'event-horizon', name:'Who am I?', type:'Event horizon', form:horizon, color:'#c3d7dd', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen lens','Restore lens'], modes:['Weak lens','Strong lens']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
 ];
-const restingAngle=.59;
-let angle=restingAngle, pitch=0, drag=null;
+let angle=0, pitch=0, drag=null;
 const $ = selector => document.querySelector(selector);
 const tau = Math.PI * 2;
 let seed = 41;
@@ -21,6 +20,7 @@ const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
+let visibleShadow=0, sourceShadow=0;
 
 function line(ctx, points, color, width=1) {
   ctx.beginPath();
@@ -57,7 +57,8 @@ function draw(canvas,index,time,alternate,mini=false) {
   ctx.fillStyle=haze; ctx.fillRect(-2,-2,4,4);
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
-  const yaw=mini?(index===0?restingAngle:0):angle;
+  const yaw=mini?0:angle;
+  const shadow=study.form===horizon?(alternate?.82:.61):0;
   const tilt=mini?0:pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
   for(let i=0;i<grains.length;i++){
@@ -68,6 +69,12 @@ function draw(canvas,index,time,alternate,mini=false) {
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
     let z=shade+.55*(depth*cp+py*sp);
+    if(shadow){
+      // Bend the projected field, so the shadow stays circular at any tilt.
+      const separation=Math.max(.00001,Math.hypot(x,y));
+      const scale=Math.hypot(shadow,separation)/separation;
+      x*=scale;y*=scale;
+    }
     if(mix<1){
       x=origin[offset]+(x-origin[offset])*mix;
       y=origin[offset+1]+(y-origin[offset+1])*mix;
@@ -82,6 +89,12 @@ function draw(canvas,index,time,alternate,mini=false) {
     ctx.fillRect(x,y,size,size);
   }
   ctx.globalAlpha=1;
+  const shadowRadius=sourceShadow*(1-mix)+shadow*mix;
+  if(!mini)visibleShadow=shadowRadius;
+  if(shadowRadius){
+    ctx.beginPath();ctx.arc(0,0,shadowRadius,0,tau);
+    ctx.fillStyle='#04080a';ctx.fill();
+  }
   if(!mini){painted=true;if(progress===1)origin=null}
   if(!mini){
     const markerX=w*.32/unit;
@@ -107,7 +120,7 @@ function animate(now){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
-      if(!drag && !(index===0 && alternate))angle=(angle+elapsed*.15)%tau;
+      if(!drag)angle=(angle+elapsed*.15)%tau;
     }
     last=now;render();
   }
@@ -123,7 +136,7 @@ function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
-  angle=index===0?restingAngle:0;pitch=0;drag=null;
+  angle=0;pitch=0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
   $('#title').textContent=study.name==='Independent projects'?'Independent\nprojects':study.name;
@@ -141,11 +154,11 @@ function controls(){
 }
 function beginMorph(){
   origin=painted&&!paused?positions.slice():null;
+  sourceShadow=visibleShadow;
   morphStart=time;
 }
 $('#action').onclick=()=>{
   beginMorph();alternate=!alternate;
-  if(index===0){angle=alternate?0:restingAngle;pitch=0}
   controls();
 };
 const scene=$('#scene');
@@ -159,9 +172,7 @@ scene.onpointermove=e=>{
   origin=null;
   angle=drag.angle+(e.clientX-drag.x)*.009;
   pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,drag.pitch-(e.clientY-drag.y)*.009));
-  if(index===0 && alternate && (angle!==0||pitch!==0)){
-    alternate=false;controls();
-  }else render();
+  render();
 };
 scene.onlostpointercapture=()=>{drag=null};
 $('#motion').onclick=()=>{paused=!paused;motion()};
