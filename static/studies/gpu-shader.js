@@ -73,11 +73,12 @@ fn wave(g:vec4f,i:u32)->Dot {
   let z=(cell.y/80.-.5)*2.35;
   let t=v.time;
   var h=.24*sin(6.*x-t)+.22*sin(6.*z-t);
-  if v.state==0. {
+  if v.state<1. {
     let drift=sin(2.1*z+.87*x-.29*t)+.55*cos(2.8*x-1.4*z+.18*t);
     let swell=sin(3.8*x+1.7*z-.86*t+1.35*drift);
     let crossWave=sin(3.1*z-1.6*x-.61*t-.79*drift);
-    h=(.22+.055*drift)*swell+.16*crossWave+.07*cos(6.7*z+3.6*x+.72*t+1.6*crossWave);
+    let freeHeight=(.22+.055*drift)*swell+.16*crossWave+.07*cos(6.7*z+3.6*x+.72*t+1.6*crossWave);
+    h=mix(freeHeight,h,v.state);
   }
   let d=.97*z-.24*x;
   var color=${color(palette.waveTrough)};

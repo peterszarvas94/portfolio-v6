@@ -24,15 +24,15 @@ const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
-let gravityFrom=0, gravityStart=0;
+let blendFrom=0, blendStart=0;
 let launchTime=0;
 let recallAt=null;
 
-function gravityStrength(){
+function actionBlend(){
   const target=Number(alternate);
   if(paused)return target;
-  const progress=Math.min(1,(time-gravityStart)/.8);
-  return gravityFrom+(target-gravityFrom)*progress*progress*(3-2*progress);
+  const progress=Math.min(1,(time-blendStart)/.8);
+  return blendFrom+(target-blendFrom)*progress*progress*(3-2*progress);
 }
 
 function line(ctx, points, color, width=1) {
@@ -77,7 +77,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
   const tilt=mini?(vortex?-.12:0):pitch;
-  const state=vortex&&!mini?gravityStrength():alternate;
+  const state=!mini&&(vortex||study.form===waveform)?actionBlend():alternate;
   const formTime=study.form===globe&&!mini?time-launchTime:time;
   if(gpu){
     gpu.draw(canvas,{w,h,unit,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix});
@@ -179,7 +179,7 @@ function animate(now){
 function motion(){
   cancelAnimationFrame(frame);last=0;
   if(paused && recallAt!==null){alternate=false;recallAt=null;controls()}
-  if(paused){origin=null;gravityFrom=Number(alternate);render()}
+  if(paused){origin=null;blendFrom=Number(alternate);render()}
   $('#motion').textContent=paused?'Play':'Pause';
   if(!paused&&!document.hidden)frame=requestAnimationFrame(animate);
 }
@@ -198,7 +198,7 @@ function select(){
   for(const section of document.querySelectorAll('[data-page]'))section.hidden=section.dataset.page!==study.slug;
   document.title=`${study.name} — Peter Szarvas`;
   recallAt=null;
-  gravityFrom=0;
+  blendFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
@@ -232,9 +232,9 @@ if(navigator.gpu){
   }catch(error){console.warn('WebGPU initialization failed:',error);}
 }
 $('#action').onclick=()=>{
-  if(studies[index].form===horizon){
-    gravityFrom=gravityStrength();
-    gravityStart=time;
+  if(studies[index].form===horizon || studies[index].form===waveform){
+    blendFrom=actionBlend();
+    blendStart=time;
   }else if(studies[index].form===globe){
     if(alternate && !paused){
       recallAt=time-launchTime;controls();return;
@@ -242,7 +242,7 @@ $('#action').onclick=()=>{
     launchTime=time-(paused?4:0);
   }else beginMorph();
   alternate=!alternate;
-  if(paused)gravityFrom=Number(alternate);
+  if(paused)blendFrom=Number(alternate);
   controls();
 };
 const scene=$('.field');

@@ -71,17 +71,16 @@ export function chip([a,b,r,light],i,t,alternate){
 export function waveform([a,b],i,t,harmonized){
   // Give each dot a cell so it can settle into order without crossing the field.
   const column=i%85, row=Math.floor(i/85);
-  const x=((column+(harmonized?.5:a/tau))/85-.5)*2.8;
-  const z=((row+(harmonized?.5:b/tau))/80-.5)*2.35;
-  let height;
-  if(harmonized){
-    height=.24*Math.sin(6*x-t)+.22*Math.sin(6*z-t);
-  }else{
+  const x=((column+(1-harmonized)*a/tau+harmonized*.5)/85-.5)*2.8;
+  const z=((row+(1-harmonized)*b/tau+harmonized*.5)/80-.5)*2.35;
+  let height=.24*Math.sin(6*x-t)+.22*Math.sin(6*z-t);
+  if(harmonized<1){
     const drift=Math.sin(2.1*z+.87*x-.29*t)+.55*Math.cos(2.8*x-1.4*z+.18*t);
     const swell=Math.sin(3.8*x+1.7*z-.86*t+1.35*drift);
     const cross=Math.sin(3.1*z-1.6*x-.61*t-.79*drift);
     const ripple=Math.cos(6.7*z+3.6*x+.72*t+1.6*cross);
-    height=(.22+.055*drift)*swell+.16*cross+.07*ripple;
+    const freeHeight=(.22+.055*drift)*swell+.16*cross+.07*ripple;
+    height=freeHeight+(height-freeHeight)*harmonized;
   }
   const depth=.97*z-.24*x;
   const crest=height+.5;
