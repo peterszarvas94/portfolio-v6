@@ -1,7 +1,7 @@
 import {horizon,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
-  {slug:'event-horizon', name:'Who am I?', type:'Event horizon', form:horizon, color:'#c3d7dd', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen lens','Restore lens'], modes:['Weak lens','Strong lens']},
+  {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#ffc481', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Flare up','Cool down'], modes:['Accreting','Flaring']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
@@ -20,7 +20,6 @@ const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
-let visibleShadow=0, sourceShadow=0;
 
 function line(ctx, points, color, width=1) {
   ctx.beginPath();
@@ -58,8 +57,8 @@ function draw(canvas,index,time,alternate,mini=false) {
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
-  const shadow=study.form===horizon?(alternate?.82:.61):0;
-  const tilt=mini?0:pitch;
+  const vortex=study.form===horizon;
+  const tilt=(mini?0:pitch)-(vortex?.16:0);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
@@ -69,11 +68,18 @@ function draw(canvas,index,time,alternate,mini=false) {
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
     let z=shade+.55*(depth*cp+py*sp);
-    if(shadow){
-      // Bend the projected field, so the shadow stays circular at any tilt.
-      const separation=Math.max(.00001,Math.hypot(x,y));
-      const scale=Math.hypot(shadow,separation)/separation;
-      x*=scale;y*=scale;
+    if(vortex){
+      // The near disc crosses the frame; light from its far side bends
+      // over the core, with a fainter secondary image passing underneath.
+      const behind=Math.max(0,-(depth*cp+py*sp));
+      const radius=Math.hypot(px,pz);
+      const lift=behind/radius*(.52+.13*radius)*Math.abs(cp)**2;
+      const secondary=i%6===0;
+      y+=secondary?lift*.96:-lift;
+      if(secondary && behind>0)z-=.75;
+      const screenX=x*.988+y*.155;
+      y=y*.988-x*.155;
+      x=screenX;
     }
     if(mix<1){
       x=origin[offset]+(x-origin[offset])*mix;
@@ -83,18 +89,17 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(!mini){
       positions[offset]=x;positions[offset+1]=y;positions[offset+2]=z;
     }
-    ctx.globalAlpha=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
+    const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
     const size=(.005+.009*light)*(mini?1.8:1);
+    if(vortex){
+      ctx.globalAlpha=opacity*.09;
+      ctx.fillRect(x-size*2,y-size*2,size*5,size*5);
+    }
+    ctx.globalAlpha=opacity;
     ctx.fillRect(x,y,size,size);
   }
   ctx.globalAlpha=1;
-  const shadowRadius=sourceShadow*(1-mix)+shadow*mix;
-  if(!mini)visibleShadow=shadowRadius;
-  if(shadowRadius){
-    ctx.beginPath();ctx.arc(0,0,shadowRadius,0,tau);
-    ctx.fillStyle='#04080a';ctx.fill();
-  }
   if(!mini){painted=true;if(progress===1)origin=null}
   if(!mini){
     const markerX=w*.32/unit;
@@ -154,7 +159,6 @@ function controls(){
 }
 function beginMorph(){
   origin=painted&&!paused?positions.slice():null;
-  sourceShadow=visibleShadow;
   morphStart=time;
 }
 $('#action').onclick=()=>{

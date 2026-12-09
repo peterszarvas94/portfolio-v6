@@ -1,11 +1,15 @@
 const tau = 2*Math.PI;
 
-export function horizon([a,b,r],i){
-  const diffuse=i%5===0;
-  const radius=diffuse?1.42*Math.sqrt(r):.03+.53*r*r;
-  const offset=diffuse?0:.14;
-  return [radius*Math.cos(a)-offset,radius*Math.sin(a)-offset,
-    radius*.55*Math.sin(b),diffuse?-.72:-.2,diffuse?'#889fad':'#dce9e7'];
+export function horizon([a,b,r,light],i,t,flare){
+  const radius=.49+1.12*r**1.5;
+  const phase=a+t*(flare?.91:.58)/radius**1.5;
+  // Differential rotation draws ripples in the gas into spiral filaments.
+  const ripple=Math.sin(phase*3-13*radius-t*.34);
+  const orbit=radius+.04*ripple+.018*Math.sin(b);
+  const height=.035*Math.sin(b)*(.4+r)+.023*ripple;
+  const heat=1-r+.17*ripple+(flare?.17:0);
+  const tint=heat>.89?'#fff2ca':heat>.59?'#ffc078':heat>.29?'#f6894e':'#ac5139';
+  return [orbit*Math.cos(phase),height,orbit*Math.sin(phase),heat*.65+light*.2,tint];
 }
 
 export function gravity([a,b,r],i,t,alternate) {
