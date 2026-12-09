@@ -14,14 +14,17 @@
 		redir https://tiptap.peterszarvas.hu{uri} permanent
 	}
 
-	# Short link to the résumé PDF, which downloads (see Content-Disposition below).
+	@cv path /cv /cv/ /cv/index.html
+	redir @cv /resume.pdf permanent
+
+	# Short link to the résumé PDF.
 	@resume path /resume /resume/ /resume/index.html
 	redir @resume /resume.pdf
 
 	# Old PDF location from the previous site.
 	redir /static/Szarvas_Peter_resume.pdf /resume.pdf permanent
 
-	header /resume.pdf Content-Disposition `attachment; filename="Peter-Szarvas-resume.pdf"`
+	header /resume.pdf Content-Disposition `inline; filename="Peter-Szarvas-resume.pdf"`
 
 	# Only content-addressed assets can be reused without revalidation.
 	@immutable path_regexp ^/static/.+\.[0-9a-f]{10}\.(css|js|woff2|svg|ico|png)$

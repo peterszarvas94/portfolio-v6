@@ -1,12 +1,12 @@
 # Peter Szarvas
 
-A particle portfolio with five sections and a printable résumé, built as a static site. `static/studies/index.html` supplies the homepage and `/studies/` alias; the résumé template renders to `/cv/`. Caddy serves the files. OpenMono is self-hosted; its license is in `static/fonts/OFL.txt`.
+A particle portfolio with five sections and a prebuilt résumé PDF. `static/studies/index.html` supplies the homepage and `/studies/` alias. Caddy serves the files. OpenMono is self-hosted; its license is in `static/fonts/OFL.txt`.
 
 ## Develop
 
 Install the tools in `mise.toml`, then:
 
-- `mise run dev` is the live-reload dev server on http://localhost:8080. templ watches templates, Go and `static/`, rebuilds `public/` on every change and reloads the browser. Set `DEV_PORT` to change the port and `DEV_BIND=0.0.0.0` to reach it from other machines. It is a plain file server, so Caddy's redirects are not applied. It also keeps `static/resume.pdf` up to date (see below).
+- `mise run dev` is the live-reload dev server on http://localhost:8080. templ watches templates, Go and `static/`, rebuilds `public/` on every change and reloads the browser. Set `DEV_PORT` to change the port and `DEV_BIND=0.0.0.0` to reach it from other machines.
 - `scripts/dev-server.sh start` runs the same dev server in the background, bound to all addresses so it is reachable across the tailnet, waits until it answers and prints its URL (`http://<tailnet host>:<port>/`). `stop` ends it; `restart`, `status` and `logs` do what they say. Each worktree gets the first free port from 8080, so several can run at once; the process ID, ports and log are kept in `.dev/`.
 - `mise run build` renders `public/` only.
 - `mise run docker` builds and runs the production image on http://localhost:8080, with the real Caddy config.
@@ -36,22 +36,22 @@ The résumé page and print layout also use Copperline. The older OpenMono P is 
 
 ## Résumé PDF
 
-`static/resume.pdf` is generated from the same page and print stylesheet with headless Chromium, and committed. While `mise run dev` runs, the dev server reprints it whenever the built page changes (templates, styles or script) and serves that file at `/resume.pdf`, so the committed PDF always matches the page; commit it with the change. The SHA-256 of the page it was printed from is kept in `.cache/` (ignored), so restarts do not rewrite an unchanged PDF, and the watcher ignores the PDF itself. Without the dev server, regenerate it with `mise run resume-pdf`. Both need `chromium` on PATH, or set `CHROMIUM_BIN`. The build fails if the PDF is missing, so the deploy never needs Chromium. The résumé must fit on one A4 page: check `pdfinfo static/resume.pdf` after content changes.
+After editing `templates/page.templ` or its print styles, run `mise run resume-pdf` and commit `static/resume.pdf`. The generator serves the template privately to headless Chromium (`chromium` on PATH, or set `CHROMIUM_BIN`). Check `pdfinfo static/resume.pdf`: the résumé must fit on one A4 page. Preview and deployment serve the committed PDF without running Chromium or publishing the HTML template.
 
-**Save resume** downloads the PDF. **Print resume** opens the browser print dialog with the same layout. Homepage extras and controls are excluded from print. The print stylesheet requests A4 portrait with a zero page margin (12mm/18mm spacing comes from the content), so browsers have no room for their date/URL headers and footers. Margins and Scale in the print dialog should stay on Default.
+**Résumé** opens the PDF in the browser's viewer for reading or printing. **Download résumé** saves the same file.
 
 ## Deploy
 
-Coolify builds the `Dockerfile` (build pack: Dockerfile, exposed port 8080). The build stage generates the templ code and runs `go run ./cmd/build`; the final image is `caddy` serving `public/` with the `Caddyfile`.
+Coolify builds the `Dockerfile` (build pack: Dockerfile, exposed port 8080). The build stage runs `go run ./cmd/build`; the final image is `caddy` serving `public/` with the `Caddyfile`.
 
 Routes handled by Caddy:
 
 | Path | Result |
 | --- | --- |
 | `/`, `/studies/` | Interactive portfolio |
-| `/cv/` | Printable résumé |
-| `/resume`, `/resume/`, `/resume/index.html` | 302 to `/resume.pdf`, which downloads |
-| `/resume.pdf` | The PDF, downloaded as `Peter-Szarvas-resume.pdf` |
+| `/cv`, `/cv/`, `/cv/index.html` | 301 to `/resume.pdf` |
+| `/resume`, `/resume/`, `/resume/index.html` | 302 to `/resume.pdf` |
+| `/resume.pdf` | Inline PDF, filename `Peter-Szarvas-resume.pdf` |
 | `/static/Szarvas_Peter_resume.pdf` | 301 to `/resume.pdf` (the old PDF link) |
 | `/demo/datastar-tiptap/*` | 301 to `https://tiptap.peterszarvas.hu/*` |
 
