@@ -100,7 +100,7 @@ a {
 }
 
 /* Shown only when printed: on screen the reader is already on the site. */
-.print-only { display: none; }
+.print-only, .contact-key { display: none; }
 
 .skip-link {
   position: absolute;
@@ -273,8 +273,26 @@ a { text-decoration-color: var(--amber); }
                 linear-gradient(transparent 97%, #73888510 97%) right top / 36px 36px;
     align-items: end;
   }
-  .identity .name-row .aside { align-self: end; }
-  .identity address { font: 1rem/1.55 Arial, Helvetica, sans-serif; }
+  .identity .name-row .aside, .identity address a:not(.print-only) {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 1ch;
+    align-items: baseline;
+    font: 12px/1.5 var(--site-mono);
+  }
+  .identity .name-row .aside {
+    align-self: end;
+    margin-top: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--site-line);
+    text-transform: uppercase;
+    letter-spacing: .07em;
+  }
+  .identity address { margin-top: 4px; gap: 0; align-items: stretch; }
+  .identity address a { padding-block: 4px; text-decoration: none; }
+  .identity address a:hover span:last-child,
+  .identity address a:focus-visible span:last-child { text-decoration: underline; }
+  .contact-key { display: inline; white-space: nowrap; color: var(--muted); font: 11px var(--site-mono); letter-spacing: .07em; text-transform: uppercase; }
   .identity { grid-template-areas: "name city" "actions links"; }
   .resume-actions { grid-area: actions; align-self: start; }
   .projects .aside { margin-top: 8px; max-width: 32ch; }
