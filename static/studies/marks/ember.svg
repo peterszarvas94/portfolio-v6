@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="fire" x2=".35" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#6f4541"/><stop offset=".48" stop-color="#e27342"/><stop offset=".8" stop-color="#ffc169"/><stop offset="1" stop-color="#ffecd0"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#12191b"/>
+  <path fill="url(#fire)" fill-rule="evenodd" d="M56 32c0 14-10 25-24 25C18 57 7 47 7 33 7 18 18 8 32 8c14 0 24 10 24 24Zm-8-4c0-9-7-15-16-15-10 0-17 7-17 16 0 9 7 16 16 16 10 0 17-8 17-17Z"/>
+</svg>
