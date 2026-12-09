@@ -1,4 +1,4 @@
-import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,waveform,chip} from './forms.js';
+import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,recallDuration,waveform,chip} from './forms.js';
 import {imageRadius} from './schwarzschild.js';
 
 const studies = [
@@ -146,9 +146,11 @@ function draw(canvas,index,time,alternate,mini=false) {
 let index=0, alternate=false, time=0, frame=0, last=0;
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=preference.matches;
+const pageNames={'event-horizon':'',gravity:'projects',relay:'open-source',echo:'experience',chip:'lab'};
 const cards=studies.map((study,i)=>{
   const card=document.createElement('a');
-  card.href='#'+study.slug;
+  const page=pageNames[study.slug];
+  card.href=page?'/?page='+page:'/';
   card.innerHTML=`<div class="thumb"><canvas aria-hidden="true"></canvas><span>${number(i)}</span></div><div class="card-caption">${study.name}<small aria-hidden="true">↗</small></div>`;
   $('nav').append(card);return card;
 });
@@ -158,7 +160,7 @@ function animate(now){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
-      if(recallAt!==null && time-launchTime-recallAt>=3.2){
+      if(recallAt!==null && time-launchTime-recallAt>=recallDuration){
         alternate=false;recallAt=null;controls();
       }
       if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
@@ -176,7 +178,15 @@ function motion(){
 }
 function select(){
   beginMorph();
-  index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
+  const url=new URL(location.href);
+  const legacy=studies.find(s=>url.hash==='#'+s.slug);
+  if(legacy && !url.searchParams.has('page')){
+    url.hash='';
+    if(pageNames[legacy.slug])url.searchParams.set('page',pageNames[legacy.slug]);
+    history.replaceState(null,'',url);
+  }
+  const page=url.searchParams.get('page') || '';
+  index=Math.max(0,studies.findIndex(s=>pageNames[s.slug]===page));
   const study=studies[index];alternate=false;
   for(const section of document.querySelectorAll('[data-page]'))section.hidden=section.dataset.page!==study.slug;
   document.title=`${study.name} — Peter Szarvas`;
@@ -234,10 +244,18 @@ scene.onpointermove=e=>{
 scene.onlostpointercapture=()=>{drag=null};
 $('#motion').onclick=()=>{paused=!paused;motion()};
 preference.onchange=()=>{paused=preference.matches;motion()};
-addEventListener('hashchange',()=>{
-  select();
-  if(matchMedia('(max-width:700px)').matches) $('.stage').scrollIntoView({block:'start'});
-});
+for(const link of [...cards,$('.brand')]){
+  link.addEventListener('click',event=>{
+    if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+    event.preventDefault();
+    if(link.href!==location.href){
+      history.pushState(null,'',link.href);
+      select();
+    }
+    if(matchMedia('(max-width:700px)').matches) $('.stage').scrollIntoView({block:'start'});
+  });
+}
+addEventListener('popstate',select);
 document.addEventListener('visibilitychange',motion);
 new ResizeObserver(()=>{render();cards.forEach((card,i)=>draw(card.querySelector('canvas'),i,0,false,true))}).observe(document.body);
 select();motion();
