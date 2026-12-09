@@ -55,4 +55,4 @@ Routes handled by Caddy:
 | `/static/Szarvas_Peter_resume.pdf` | 301 to `/resume.pdf` (the old PDF link) |
 | `/demo/datastar-tiptap/*` | 301 to `https://tiptap.peterszarvas.hu/*` |
 
-The build fingerprints the stylesheet and the script: `static/style.css` and `static/sheet.js` (the spec sheet toggle, an ES module) are published as `/static/style.<hash>.css` and `/static/sheet.<hash>.js` (first 10 hex characters of their SHA-256), and the page links those names. The hashed files and the fonts are cached for a year as immutable; any change gets a new URL. HTML and the PDF are served with `Cache-Control: no-cache` (revalidated by ETag), so a deploy shows up immediately. The local preview server (`-serve`, used by `mise run dev`) also sends `no-cache`.
+The build fingerprints the portfolio’s linked assets, including module imports and CSS font URLs, before hashing the files that refer to them. Published filenames include the first 10 hex characters of their SHA-256. Caddy caches those URLs for a year as immutable; HTML, the PDF, and other stable URLs revalidate. The local preview server (`-serve`) sends `no-cache`.

@@ -23,11 +23,10 @@
 
 	header /resume.pdf Content-Disposition `attachment; filename="Peter-Szarvas-resume.pdf"`
 
-	# Fonts never change and the stylesheet and script are content-hashed by the build,
-	# so they are cached forever; everything else revalidates so deploys show up immediately.
-	@immutable path_regexp ^/static/(fonts/.+|style\.[0-9a-f]{10}\.css|sheet\.[0-9a-f]{10}\.js)$
+	# Only content-addressed assets can be reused without revalidation.
+	@immutable path_regexp ^/static/.+\.[0-9a-f]{10}\.(css|js|woff2|svg|ico|png)$
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
-	@revalidate not path_regexp ^/static/(fonts/.+|style\.[0-9a-f]{10}\.css|sheet\.[0-9a-f]{10}\.js)$
+	@revalidate not path_regexp ^/static/.+\.[0-9a-f]{10}\.(css|js|woff2|svg|ico|png)$
 	header @revalidate Cache-Control "no-cache"
 
 	file_server

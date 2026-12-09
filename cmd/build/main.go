@@ -128,10 +128,12 @@ func build() error {
 			return err
 		}
 	}
-	for _, path := range []string{"index.html", "studies/index.html"} {
-		if err := copyFile("static/studies/index.html", filepath.Join(outDir, path)); err != nil {
-			return err
-		}
+	assets := make(assetURLs)
+	if err := assets.page("static/studies/index.html", "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
+		return err
+	}
+	if err := assets.page("static/studies/marks/index.html", "static/studies/marks/index.html"); err != nil {
+		return err
 	}
 	page, err := os.Create(filepath.Join(outDir, "cv", "index.html"))
 	if err != nil {
@@ -212,6 +214,10 @@ func fingerprint(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return publishHashed(name, data)
+}
+
+func publishHashed(name string, data []byte) (string, error) {
 	sum := sha256.Sum256(data)
 	ext := filepath.Ext(name)
 	hashed := fmt.Sprintf("%s.%x%s", strings.TrimSuffix(name, ext), sum[:5], ext)
