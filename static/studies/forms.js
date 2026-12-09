@@ -1,57 +1,44 @@
 const tau = 2*Math.PI;
 
-// Project a square perimeter onto a superellipse: long straight CRT edges
-// with rounded corners, sampled without bunching up along the flat sides.
-function bezel(angle,width,height){
-  const u=Math.cos(angle), v=Math.sin(angle);
-  const radius=(u**8+v**8)**(-1/8);
-  return [u*radius*width,v*radius*height];
-}
-
-function terminalPoint([angle,b,r],i){
-  const part=i%100, v=b/tau;
-  if(part<41){
-    const band=part<12?0:part<21?1:r;
-    const [x,y]=bezel(angle,.84+.22*band,.59+.22*band);
-    return [x,y-.16+.05*band,.73+.03*band,.12+.4*band];
+export function probe([a,b,r],i,t,alternate){
+  const part=i%100, v=b/tau, side=i%2?1:-1;
+  let x,y,z;
+  if(part<46){
+    // Solar cells: gridded wings with a narrow gap between each module.
+    const column=Math.floor(r*7);
+    x=side*(.49+.16*column+.146*v);
+    y=(a/tau-.5)*.62;
+    if(part%4===0)x=side*(.49+.16*column);
+    if(part%4===1)y=(Math.round(a/tau*4)/4-.5)*.62;
+    z=y*.52;
+  }else if(part<65){
+    x=(r-.5)*.7;y=(v-.5)*.63;z=(a/tau-.5)*.66;
+    if(part%3===0)x=.35;
+    else if(part%3===1)y=-.315;
+    else z=.33;
+  }else if(part<87){
+    const radius=part%4===0?.45:Math.sqrt(r)*.45;
+    const dishAngle=.42+.14*Math.sin(t*.72);
+    const rim=radius*Math.cos(a), bowl=-radius*radius*.96;
+    x=.12+rim*Math.cos(dishAngle)-bowl*Math.sin(dishAngle);
+    y=-.45+rim*Math.sin(dishAngle)+bowl*Math.cos(dishAngle);
+    z=radius*Math.sin(a);
+  }else if(part<91){
+    x=.12+.16*r;y=-.45-.43*r;z=0;
+  }else if(part<96){
+    x=side*(.3+.22*r);y=.02+.03*Math.sin(a);z=.03*Math.cos(a);
+  }else{
+    const phase=(t*.33+r*.13)%1;
+    const radius=.07+phase*.28;
+    x=.27+phase*.22+radius*Math.cos(a);
+    y=-.89-phase*.37+radius*.2*Math.cos(a);
+    z=radius*Math.sin(a);
   }
-  if(part<58){
-    // The top and right side taper toward the back of the tube.
-    const depth=part<46?1:r;
-    const width=1.06-depth*.28, height=.81-depth*.24;
-    const [x,y]=bezel(angle*.5-Math.PI/2,width,height);
-    const top=part%2===0;
-    return [top?(2*v-1)*width:x,top?-height-.11:y-.11,.76-1.42*depth,-.35];
-  }
-  if(part<69){
-    const row=Math.floor(v*11);
-    const depth=.25+r*.59;
-    return [1.06-depth*.28,-.45+row*.049,.76-depth*1.42,.5];
-  }
-  if(part<80){
-    const y=(Math.floor(v*34)/33-.5)*1.03, x=(r-.5)*1.51;
-    return [x,y-.16,.73+.07*(1-x*x-y*y),-.83];
-  }
-  if(part<88){
-    // Phosphor prompt and block cursor sit on the curved glass.
-    const x=part<85?-.52+.13*(1-Math.abs(2*r-1)):-.28+.13*v;
-    const y=part<85?-.35+.2*r:-.20+.039*r;
-    return [x,y,.80,1];
-  }
-  if(part<91)return [.61+.16*v,.51+.025*r,.78,.85];
-  if(part<94)return [(.5-v)*.68,.69+.2*r,.08,-.15];
-  const [x,z]=bezel(angle,.77,.53);
-  return [x,.91+.11*v,z,.33];
-}
-const terminalPoints=[];
-export function terminal(grain,i,t,alternate){
-  const [x,y,z,shade]=terminalPoints[i]??=terminalPoint(grain,i);
-  const yaw=(alternate?-.99:-.34)+.045*Math.sin(t*.58);
+  const yaw=(alternate?.85:.19)+.13*Math.sin(t*.4);
+  const horizontal=x*Math.cos(yaw)+z*Math.sin(yaw);
   const depth=z*Math.cos(yaw)-x*Math.sin(yaw);
-  const scan=(t*.24)%1;
-  const phosphor=i%100>=69 && i%100<80;
-  const glow=phosphor?1.35*Math.max(0,1-Math.abs(y+.68-scan)/.07):0;
-  return [x*Math.cos(yaw)+z*Math.sin(yaw),y*.98+depth*.19,shade+glow];
+  const vertical=y+.35*depth+.18;
+  return [horizontal*.97+vertical*.24,vertical*.97-horizontal*.24,part<46?-.33+v*.65:depth+.35];
 }
 
 export function gravity([a,b,r],i,t,alternate) {
