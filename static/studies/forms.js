@@ -40,11 +40,15 @@ export function advanceOrbits(orbits,grains,elapsed,weak,settle=false){
 }
 
 export function gravity([a,b,r],i,t,alternate,orbit) {
-  const radius=orbit?.radius??(.27+.70*r);
   const phase=orbit?.phase??a;
-  const inclination=.30*Math.sin(b);
-  const x=radius*Math.cos(phase), across=radius*Math.sin(phase);
-  const z=across*Math.cos(inclination), height=across*Math.sin(inclination);
+  const home=.27+.70*r;
+  const spread=(orbit?.radius??home)/home;
+  // Keep the twisted ribbon as the centerline. The orbit response opens
+  // its cross-section instead of replacing the ribbon with a flat disc.
+  const width=1+(spread-1)*(1+r);
+  const radius=1+.22*Math.cos(3*phase+t*.28)+width*(.23+.09*Math.sin(2*phase))*Math.cos(b);
+  const x=radius*Math.cos(phase), z=radius*Math.sin(phase);
+  const height=.48*Math.sin(2*phase+t*.3)+width*.27*Math.sin(b);
   const v=height*.91+z*.45;
   return [x*.905+v*.426,v*.905-x*.426,z*.91-height*.45,r*.17];
 }
