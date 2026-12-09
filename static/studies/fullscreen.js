@@ -1,4 +1,4 @@
-// The URL also works as an expanded page when native fullscreen needs a user gesture.
+// Expand inside the page so links, history, and browser controls stay available.
 export function setupFullscreen(stage,onChange){
   const button=stage.querySelector('#expand');
   const field=stage.querySelector('.field');
@@ -6,7 +6,6 @@ export function setupFullscreen(stage,onChange){
   const background=document.querySelectorAll('body > header, body > footer, main > :not(.stage)');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let animations=[];
-  let nativeFullscreen=false;
 
   function sync(animate=true){
     const expanded=new URL(location.href).searchParams.has('fullscreen');
@@ -20,10 +19,6 @@ export function setupFullscreen(stage,onChange){
     for(const el of background)el.inert=expanded;
     button.title=expanded?'Exit fullscreen':'Fullscreen';
     button.setAttribute('aria-label',button.title);
-    if(!expanded && document.fullscreenElement){
-      nativeFullscreen=false;
-      document.exitFullscreen().catch(()=>{});
-    }
     if(!animate || reduced.matches)return;
 
     const timing={duration:480,easing:'cubic-bezier(.22,.8,.25,1)'};
@@ -55,15 +50,10 @@ export function setupFullscreen(stage,onChange){
     url.searchParams.set('fullscreen','1');
     history.pushState({sceneFullscreen:true},'',url);
     sync();
-    document.documentElement.requestFullscreen?.().catch(()=>{});
   });
   addEventListener('popstate',()=>sync());
-  document.addEventListener('fullscreenchange',()=>{
-    if(nativeFullscreen && !document.fullscreenElement)leave();
-    nativeFullscreen=Boolean(document.fullscreenElement);
-  });
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape' && !document.fullscreenElement)leave();
+    if(event.key==='Escape')leave();
   });
   sync(false);
 }

@@ -255,15 +255,37 @@ const scene=$('.field');
 const zoomInput=$('#zoom');
 const pointers=new Map();
 let pinch=null;
-function setZoom(value){
+let zoomFrame=0;
+let lastZoomTime=0;
+let targetZoom=1;
+const zoomReading=$('#zoom-reading');
+const minZoom=Number(zoomInput.min),maxZoom=Number(zoomInput.max);
+function updateZoom(now){
+  // Follow the latest input continuously, independent of gesture or display frame rate.
+  const elapsed=Math.max(0,now-lastZoomTime);
+  lastZoomTime=now;
+  zoom=targetZoom+(zoom-targetZoom)*Math.exp(-elapsed/100);
+  if(preference.matches || Math.abs(targetZoom-zoom)<.001)zoom=targetZoom;
+  zoomReading.textContent=zoom.toFixed(2)+'×';
+  zoomInput.parentElement.style.setProperty('--zoom-position',(zoom-minZoom)/(maxZoom-minZoom));
+  if(paused || zoom===targetZoom)render();
+  zoomFrame=zoom===targetZoom?0:requestAnimationFrame(updateZoom);
+}
+function setZoom(value,immediate=false){
   zoomInput.value=value;
-  zoom=zoomInput.valueAsNumber;
-  const reading=zoom.toFixed(2)+'×';
-  $('#zoom-reading').textContent=reading;
-  zoomInput.setAttribute('aria-valuetext',reading);
-  render();
+  targetZoom=zoomInput.valueAsNumber;
+  zoomInput.setAttribute('aria-valuetext',targetZoom.toFixed(2)+'×');
+  if(immediate || preference.matches){
+    cancelAnimationFrame(zoomFrame);
+    zoom=targetZoom;
+    updateZoom(performance.now());
+  }else if(!zoomFrame && zoom!==targetZoom){
+    lastZoomTime=performance.now();
+    zoomFrame=requestAnimationFrame(updateZoom);
+  }
 }
 zoomInput.oninput=()=>setZoom(zoomInput.valueAsNumber);
+$('#zoom-reset').onclick=()=>setZoom(1);
 function separation(){
   const [a,b]=pointers.values();
   return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
@@ -275,7 +297,7 @@ scene.onpointerdown=e=>{
   const point={x:e.clientX,y:e.clientY};
   pointers.set(e.pointerId,point);
   scene.setPointerCapture(e.pointerId);
-  if(pointers.size===2)pinch={distance:separation(),zoom};
+  if(pointers.size===2)pinch={distance:separation(),zoom:targetZoom};
   else startDrag(e.pointerId,point);
 };
 scene.onpointermove=e=>{
@@ -329,6 +351,6 @@ new ResizeObserver(redraw).observe(document.body);
 new ResizeObserver(render).observe($('.field'));
 setupFullscreen($('.stage'),()=>{
   pointers.clear();pinch=null;drag=null;
-  setZoom(1);
+  setZoom(1,true);
 });
 select();motion();scrollToTop();
