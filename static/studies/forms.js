@@ -1,12 +1,9 @@
 const tau = 2*Math.PI;
-export const horizonRadius=.42;
+export const schwarzschildRadius=.14;
 
-export function horizon([a,b,r,light],i,t){
-  if(i%12===0){
-    const height=2*r-1, radius=horizonRadius*Math.sqrt(1-height*height);
-    return [radius*Math.cos(a),horizonRadius*height,radius*Math.sin(a),-.76+.16*light,'#777471'];
-  }
-  const radius=horizonRadius+1.18*r**1.6;
+export function horizon([a,b,r,light],i,t,strong){
+  const rs=schwarzschildRadius*(strong?1.36:1);
+  const radius=3*rs+1.18*r**1.6;
   const phase=a+t*.12/radius**1.5;
   // Differential rotation draws ripples in the gas into spiral filaments.
   const ripple=Math.sin(phase*3-13*radius-t*.09);

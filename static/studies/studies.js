@@ -1,7 +1,8 @@
-import {horizon,horizonRadius,gravity,globe,waveform,chip} from './forms.js';
+import {horizon,schwarzschildRadius,gravity,globe,waveform,chip} from './forms.js';
+import {imageRadius} from './schwarzschild.js';
 
 const studies = [
-  {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen lens','Restore lens'], modes:['Weak lens','Strong lens']},
+  {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen lens','Restore lens'], modes:['Weak lens','Strong lens']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
@@ -58,45 +59,38 @@ function draw(canvas,index,time,alternate,mini=false) {
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
-  const tilt=mini?0:pitch;
+  const tilt=mini?(vortex?-.12:0):pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const coreRadius=vortex?horizonRadius*mix:0;
+  const rs=schwarzschildRadius*(alternate?1.36:1);
+  if(vortex){
+    // Rays from the background sky below the critical impact parameter are
+    // captured. Near-side gas is drawn afterwards and can cross the shadow.
+    ctx.beginPath();
+    ctx.arc(0,0,1.5*Math.sqrt(3)*rs*mix,0,tau);
+    ctx.fillStyle='#080c0e';
+    ctx.fill();
+  }
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
-    const [px,py,pz,shade,tint]=study.form(grain,i,time,alternate);
+    const secondary=vortex && i%4===3;
+    const [px,py,pz,shade,tint]=study.form(secondary?grains[i-1]:grain,i,time,alternate);
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
     const cameraDepth=depth*cp+py*sp;
     let z=shade+.55*cameraDepth;
-    const corePoint=vortex && i%12===0;
-    if(corePoint)z+=(-.45*x-.65*y+.25*cameraDepth)/horizonRadius;
-    if(vortex && !corePoint){
-      // Direct light projects as a band, ellipse or annulus. Lensed light
-      // circles the shadow edge-on and joins the disc as the pole turns in.
-      if(i%2===1){
-        const radius=Math.hypot(px,pz);
-        const faceOn=Math.abs(sp);
-        const spread=radius-horizonRadius;
-        x*= (horizonRadius+spread*(.32+.68*faceOn))/radius;
-        y=depth/radius*(horizonRadius+spread*(.24+.76*faceOn))+py*cp;
-        // At an oblique angle the front disc outshines the near lensed arc.
-        z-=Math.max(0,-depth*sp/radius)*Math.abs(cp)*3.2;
-      }
+    if(vortex){
+      const separation=Math.hypot(x,y);
+      const sourceAngle=Math.atan2(separation,cameraDepth);
+      const sweep=secondary?tau-sourceAngle:sourceAngle;
+      const impact=imageRadius(Math.hypot(separation,cameraDepth),sweep,rs);
+      const scale=(secondary?-impact:impact)/Math.max(separation,1e-8);
+      x*=scale;y*=scale;
+      if(secondary)z-=.75;
       const screenX=x*.988+y*.155;
       y=y*.988-x*.155;
       x=screenX;
-    }
-    // Test visibility before lensing. Magnify the whole face uniformly,
-    // then fall off radially beyond the rim so the arc stays attached.
-    const surfaceDepthSquared=coreRadius*coreRadius-x*x-y*y;
-    const hidden=coreRadius>0 && !corePoint && surfaceDepthSquared>0 &&
-      cameraDepth<Math.sqrt(surfaceDepthSquared);
-    if(vortex && alternate){
-      const radiusSquared=Math.max(horizonRadius*horizonRadius,x*x+y*y);
-      const scale=Math.sqrt(1+.55*.55/radiusSquared);
-      x*=scale;y*=scale;
     }
     if(mix<1){
       x=origin[offset]+(x-origin[offset])*mix;
@@ -106,7 +100,6 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(!mini){
       positions[offset]=x;positions[offset+1]=y;positions[offset+2]=z;
     }
-    if(hidden || (corePoint && cameraDepth<0))continue;
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
     const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1);
@@ -155,7 +148,7 @@ function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
-  angle=0;pitch=0;drag=null;
+  angle=0;pitch=study.form===horizon?-.12:0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
   $('#title').textContent=study.name==='Independent projects'?'Independent\nprojects':study.name;
