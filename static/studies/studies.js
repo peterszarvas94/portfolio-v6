@@ -60,6 +60,17 @@ function draw(canvas,index,time,alternate,mini=false) {
   const vortex=study.form===horizon;
   const tilt=(mini?0:pitch)-(vortex?.16:0);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
+  const coreRadius=vortex?.49*mix:0;
+  if(coreRadius>0){
+    // A grazing light defines the curvature while the unlit limb stays black.
+    const surface=ctx.createRadialGradient(-.36*coreRadius,-.4*coreRadius,0,0,0,coreRadius);
+    surface.addColorStop(0,'#262128');
+    surface.addColorStop(.55,'#15141c');
+    surface.addColorStop(.93,'#06080b');
+    surface.addColorStop(1,'#30231e');
+    ctx.beginPath();ctx.arc(0,0,coreRadius,0,tau);
+    ctx.fillStyle=surface;ctx.fill();
+  }
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
@@ -67,7 +78,8 @@ function draw(canvas,index,time,alternate,mini=false) {
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
-    let z=shade+.55*(depth*cp+py*sp);
+    const cameraDepth=depth*cp+py*sp;
+    let z=shade+.55*cameraDepth;
     if(vortex){
       // The near disc crosses the frame; light from its far side bends
       // over the core, with a fainter secondary image passing underneath.
@@ -88,6 +100,10 @@ function draw(canvas,index,time,alternate,mini=false) {
     }
     if(!mini){
       positions[offset]=x;positions[offset+1]=y;positions[offset+2]=z;
+    }
+    if(coreRadius>0){
+      const surfaceDepthSquared=coreRadius*coreRadius-x*x-y*y;
+      if(surfaceDepthSquared>0 && cameraDepth<Math.sqrt(surfaceDepthSquared))continue;
     }
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
