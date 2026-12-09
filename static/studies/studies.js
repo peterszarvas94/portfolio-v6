@@ -1,9 +1,9 @@
-import {horizon,schwarzschildRadius,gravity,globe,waveform,chip} from './forms.js';
+import {horizon,schwarzschildRadius,gravity,advanceOrbits,globe,waveform,chip} from './forms.js';
 import {imageRadius} from './schwarzschild.js';
 
 const studies = [
   {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen gravity','Restore gravity'], modes:['Normal gravity','Stronger gravity']},
-  {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
+  {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Weaken gravity','Restore gravity'], modes:['Tight orbits','Loose orbits']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
@@ -18,6 +18,7 @@ function random() {
 }
 const grains = Array.from({length:6800}, () => [random()*tau,random()*tau,random(),random()]);
 const stars = grains.slice(0,200);
+const orbits=[];
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
@@ -75,7 +76,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
-    const [px,py,pz,shade,tint]=study.form(secondary?grains[i-1]:grain,i,time,state);
+    const [px,py,pz,shade,tint]=study.form(secondary?grains[i-1]:grain,i,time,state,mini?undefined:orbits[i]);
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
@@ -132,7 +133,8 @@ function animate(now){
   if(now-last>=33){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
-      time+=elapsed;
+       time+=elapsed;
+       if(studies[index].form===gravity)advanceOrbits(orbits,grains,elapsed,alternate);
       if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
     }
     last=now;render();
@@ -149,6 +151,7 @@ function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
+  if(study.form===gravity)orbits.length=0;
   gravityFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
@@ -174,6 +177,8 @@ $('#action').onclick=()=>{
   if(studies[index].form===horizon){
     gravityFrom=gravityStrength();
     gravityStart=time;
+  }else if(studies[index].form===gravity){
+    if(paused)advanceOrbits(orbits,grains,0,!alternate,true);
   }else beginMorph();
   alternate=!alternate;
   if(paused)gravityFrom=Number(alternate);
