@@ -88,12 +88,9 @@ templ Page() {
 				</div>
 			</main>
 			<div class="colophon">
-				<button type="button" class="site-button sheet-toggle" aria-controls="typesheet" aria-expanded="false">
-					<span class="lamp" aria-hidden="true"></span>Spec sheet
-				</button>
 				<div class="version-picker">
 					<select class="version-select" aria-label="Site version">
-						<option value="" selected>v5-2026</option>
+						<option value="" selected>v6-2026</option>
 						<option value="https://v4.peterszarvas.hu">v4-2026</option>
 						<option value="https://v3.peterszarvas.hu">v3-2026</option>
 						<option value="https://v2.peterszarvas.hu">v2-2023</option>
@@ -101,7 +98,6 @@ templ Page() {
 					</select>
 				</div>
 			</div>
-			@TypeSheet()
 		</body>
 	</html>
 }
@@ -118,7 +114,7 @@ templ WorkExperience() {
 		<div class="jobs">
 			<section class="job" aria-labelledby="eviden-heading">
 				<h3 id="eviden-heading">Full-Stack Developer at Eviden / Atos</h3>
-				<p class="aside"><time datetime="2024">2024</time>–present <span class="badge"><span class="lamp" aria-hidden="true"></span>Current</span></p>
+				<p class="aside"><time datetime="2024">2024</time>–<span class="current-term">present</span></p>
 				<ul><li>Developing a new public-sector web application in an international team of 10+.</li><li>Building reusable UI components and REST API endpoints.</li><li><span class="label">Tech stack:</span> React, TypeScript, Material UI, Node.js, NestJS, OpenAPI, Vitest.</li></ul>
 			</section>
 			<section class="job" aria-labelledby="kyndryl-heading">

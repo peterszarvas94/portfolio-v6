@@ -113,33 +113,6 @@ a {
 
 .resume-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; margin-top: 20px; }
 
-/* Status lamp: hollow when off, lit red when on. */
-.lamp {
-  box-sizing: border-box;
-  width: 9px;
-  height: 9px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-
-[aria-expanded="true"] .lamp { border-color: var(--ink); background: var(--red); }
-
-/* Badge: a static label, so an inked border but no shadow; its lamp is lit red. */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: .75ch;
-  margin-inline-start: .5ch;
-  padding: 0 .75ch;
-  font-size: var(--text-small);
-  font-weight: var(--regular);
-  line-height: var(--leading);
-  vertical-align: .1em;
-  border: 1px solid var(--shadow);
-
-  & .lamp { border-color: var(--ink); background: var(--red); }
-}
-
 /* The sheet */
 .paper {
   box-sizing: border-box;
@@ -214,10 +187,10 @@ a {
   row-gap: 1lh;
 }
 
-.projects, .lore {
+.projects {
   margin-block-start: var(--space-6);
   padding-block-start: var(--space-6);
-  border-block-start: 1px dashed var(--shadow);
+  border-block-start: 1px solid var(--shadow);
 }
 
 /* Homepage extras, screen only */
@@ -231,22 +204,17 @@ a {
   & footer { margin-top: 1lh; }
 }
 
-/* Colophon: spec sheet toggle and version selector, under the page like the top controls above it. */
+/* Site version selector. */
 .colophon {
   max-width: var(--measure);
   margin: var(--space-4) auto 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-3) var(--space-4);
   font-size: var(--text-small);
 
-  & .sheet-toggle {
-    box-shadow: none;
-
-    &:active { translate: none; }
-  }
 }
 
 .version-picker {
@@ -292,196 +260,6 @@ a {
   & li + li { margin-block-start: var(--space-1); }
 }
 
-/* Experiment: type sheet of the page's building blocks, screen only */
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-}
-
-.typesheet {
-  box-sizing: border-box;
-  scroll-margin-top: var(--space-4);
-  max-width: var(--measure);
-  margin: var(--space-6) auto 0;
-  border: 1px solid var(--shadow);
-  background: var(--paper);
-  font-size: var(--text-small);
-  line-height: var(--leading-tight);
-
-  & h2, & h3 { font-size: inherit; letter-spacing: .06em; text-transform: uppercase; }
-  /* Focused by script when the toggle scrolls to it; keep the ring for keyboard users only. */
-  &:focus:not(:focus-visible) { outline: none; }
-  & code { font: inherit; }
-}
-
-.ts-head {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: var(--space-3);
-  align-items: stretch;
-  /* No vertical padding here, so the rule after PS-01 runs from edge to edge. */
-  padding: 0 var(--space-3);
-  color: var(--paper);
-  background: var(--ink);
-
-  & > * { display: flex; align-items: center; padding-block: var(--space-3); }
-  & .ts-part { padding-inline-end: var(--space-3); border-inline-end: 1px solid; font-size: var(--text-heading); font-weight: var(--bold); }
-}
-
-.ts-block {
-  padding: var(--space-3);
-  border-top: 1px solid var(--ink);
-
-  & h3 { display: flex; align-items: center; gap: 1ch; margin-bottom: var(--space-3); }
-  & > * + :not(h3) { margin-top: var(--space-3); }
-}
-
-/* A fixed line box centres OpenMono digits in every browser; no reliance on text-box trimming. */
-.ts-num {
-  display: inline-block;
-  padding: 0 .5ch;
-  border: 1px solid;
-  line-height: 16px;
-  letter-spacing: 0;
-}
-
-.ts-specimen {
-  font-size: var(--text-title);
-  font-weight: var(--bold);
-  line-height: var(--leading-tight);
-}
-
-/*
- * Ruled rows: every list and table in the sheet bleeds to the sheet's edges, with one fixed row
- * height and a rule under each row. When rows end a block, the block's own border closes them.
- */
-.ts-spec, .ts-table, .ts-swatches, .ts-scale {
-  --row: 26px;
-  --rule: var(--shadow);
-
-  margin-inline: calc(-1 * var(--space-3));
-  margin-bottom: 0;
-  border-top: 1px solid var(--rule);
-}
-
-.ts-block:has(> :is(.ts-spec, .ts-table, .ts-swatches, .ts-scale):last-child) {
-  padding-bottom: 0;
-
-  & > :last-child :is(dt:nth-last-child(2), dd:last-child, li:last-child, tr:last-child > *) { border-bottom: 0; }
-}
-
-.ts-spec {
-  display: grid;
-  grid-template-columns: auto 1fr;
-
-  & dt, & dd {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    min-height: var(--row);
-    margin: 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  & dt { padding-inline: var(--space-3) 1ch; color: var(--muted); }
-  & dd { justify-content: flex-end; padding-inline: 1ch var(--space-3); }
-}
-
-.ts-table {
-  width: calc(100% + 2 * var(--space-3));
-  border-collapse: collapse;
-
-  & tr { height: var(--row); }
-  & th, & td { padding: 0 0 0 1ch; border-bottom: 1px solid var(--rule); text-align: end; font-weight: var(--regular); }
-  & :is(th, td):first-child { padding-inline-start: var(--space-3); text-align: start; }
-  & :is(th, td):last-child { padding-inline-end: var(--space-3); }
-  & thead th { color: var(--muted); border-bottom-color: var(--ink); }
-  & tbody th { line-height: 1; }
-}
-
-.ts-role-title { font-size: var(--text-title); font-weight: var(--bold) !important; }
-.ts-role-heading { font-size: var(--text-heading); font-weight: var(--bold) !important; }
-.ts-role-body { font-size: var(--text-body); }
-.ts-role-small { font-size: var(--text-small); color: var(--muted); }
-
-.ts-note, .ts-caption, .ts-foot { color: var(--muted); }
-.ts-caption { font-style: italic; }
-
-.ts-swatches, .ts-scale {
-  padding: 0;
-  list-style: none;
-
-  & li {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: 1ch;
-    min-height: var(--row);
-    padding-inline: var(--space-3);
-    border-bottom: 1px solid var(--rule);
-  }
-  & code { min-width: 9ch; }
-}
-
-.ts-colorbar {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-top: 1px solid var(--ink);
-
-  & span { flex: 1; height: 8px; background: var(--swatch); }
-}
-
-/* Sub-heading row inside a ruled list, closed by an ink rule. */
-.ts-swatches .ts-group {
-  font-weight: var(--bold);
-  border-bottom-color: var(--ink);
-}
-
-.ts-swatch {
-  box-sizing: border-box;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--shadow);
-  background: var(--swatch);
-}
-
-.ts-bar {
-  width: var(--w);
-  height: 8px;
-  background: var(--ink);
-
-  & + span { color: var(--muted); }
-}
-
-
-.ts-foot {
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--ink);
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  font-size: inherit;
-}
-
-/* Wide screens: while open, the sheet sits right of the page, level with the top of the sheet, and scrolls with it. */
-@media screen and (min-width: 72rem) {
-  body:has(.typesheet:not([hidden])) {
-    display: grid;
-    grid-template-columns: minmax(0, var(--measure)) 20rem;
-    justify-content: center;
-    align-items: start;
-    column-gap: var(--space-6);
-
-    & .site-header { grid-column: 1 / -1; }
-    & .paper { grid-column: 1; grid-row: 2; width: 100%; margin: 0; }
-    & .colophon { grid-column: 1; grid-row: 3; width: 100%; margin: var(--space-4) 0 0; }
-  }
-
-  .typesheet {
-    grid-column: 2;
-    grid-row: 2;
-    margin: 0;
-  }
-}
-
 @media screen and (max-width: 600px) {
   body { padding: var(--space-5) var(--space-4); }
   .paper { padding: var(--space-5) var(--space-4); }
@@ -505,10 +283,9 @@ a {
   background: url('/static/studies/marks/afterglow-copperline.svg') center / contain no-repeat;
 }
 .identity { padding-bottom: var(--space-5); border-bottom: 1px solid var(--shadow); }
-.identity .aside, .dates, .badge, .version-picker, address, .site { font-family: var(--font); }
+.identity .aside, .dates, .version-picker, address, .site { font-family: var(--font); }
 .identity .aside { color: var(--amber); }
-.badge { color: var(--amber); }
-.badge .lamp { border-color: currentColor; }
+.current-term { color: var(--amber); }
 .job li::marker { color: var(--amber); }
 a { text-decoration-color: var(--amber); }
 ::selection { color: var(--canvas); background: var(--amber); }
@@ -577,7 +354,7 @@ a { text-decoration-color: var(--amber); }
   #work-experience h2, .projects h2 { color: var(--amber); }
 
   /* The story and the call to action stay on screen. */
-  .screen-title, .resume-actions, .skip-link, .next, .typesheet, .home-extra, .colophon { display: none; }
+  .screen-title, .resume-actions, .skip-link, .home-extra, .colophon { display: none; }
   /* Links stay clickable in the PDF but print as plain text. */
   a { text-decoration: none; }
 
