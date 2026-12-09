@@ -25,7 +25,6 @@ let origin=null, morphStart=0, painted=false;
 let gravityFrom=0, gravityStart=0;
 let launchTime=0;
 let recallAt=null;
-let frozen=false, iceCover=0;
 
 function gravityStrength(){
   const target=Number(alternate);
@@ -80,7 +79,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
-    const [px,py,pz,shade,tint,sizeScale=1,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state,recallAt,mini?0:iceCover);
+    const [px,py,pz,shade,tint,sizeScale=1,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state,recallAt);
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
@@ -139,7 +138,6 @@ function animate(now){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
-      iceCover=Math.max(0,Math.min(1,iceCover+(frozen?1:-1)*elapsed/4));
       if(recallAt!==null && time-launchTime-recallAt>=3.2){
         alternate=false;recallAt=null;controls();
       }
@@ -152,7 +150,7 @@ function animate(now){
 function motion(){
   cancelAnimationFrame(frame);last=0;
   if(paused && recallAt!==null){alternate=false;recallAt=null;controls()}
-  if(paused){origin=null;gravityFrom=Number(alternate);iceCover=Number(frozen);render()}
+  if(paused){origin=null;gravityFrom=Number(alternate);render()}
   $('#motion').textContent=paused?'▷ Play motion':'Ⅱ Pause motion';
   if(!paused&&!document.hidden)frame=requestAnimationFrame(animate);
 }
@@ -160,7 +158,6 @@ function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
-  frozen=false;iceCover=0;
   recallAt=null;
   gravityFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
@@ -178,8 +175,6 @@ function controls(){
   $('#action').textContent=study.action[Number(alternate)]+'　↗';
   $('#mode').textContent='MODE / '+study.modes[Number(alternate)].toUpperCase();
   $('#action').disabled=recallAt!==null;
-  $('#climate').hidden=study.form!==globe;
-  $('#climate').textContent=frozen?'Thaw':'Freeze';
   if(recallAt!==null)$('#mode').textContent='MODE / LANDING';
   render();
 }
@@ -202,11 +197,6 @@ $('#action').onclick=()=>{
   controls();
 };
 const scene=$('#scene');
-$('#climate').onclick=()=>{
-  frozen=!frozen;
-  if(paused)iceCover=Number(frozen);
-  controls();
-};
 scene.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pitch};
