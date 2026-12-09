@@ -65,7 +65,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   const {width:w,height:h}=canvas.getBoundingClientRect();
   if (!w || !h) return;
   const vortex=studies[index].form===horizon;
-  const ratio=Math.min(devicePixelRatio,2);
+  const ratio=devicePixelRatio;
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
   }
