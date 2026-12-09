@@ -6,9 +6,20 @@
   <title>Copperline — Péter Szarvas</title>
   <link rel="icon" href="afterglow-copperline-favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="../studies.css">
+  <script type="module" src="editor.js"></script>
   <style>
     h1{font-size:clamp(38px,6vw,72px);margin:38px 0}
-    figure{max-width:28rem;margin:0;border:1px solid var(--line);background:#0b1113;padding:22px}
+    .editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;max-width:58rem;margin-bottom:32px}
+    figure,form{min-width:0;margin:0;border:1px solid var(--line);background:#0b1113;padding:22px}
+    figure{align-self:start}
+    form{display:grid;gap:12px}
+    form[hidden]{display:none}
+    form label{display:grid;grid-template-columns:1fr auto;align-items:center;font:14px OpenMono,monospace}
+    input[type=range]{grid-column:1/-1;width:100%;margin:0;min-height:28px;accent-color:#e59c70}
+    input[type=color]{width:42px;height:28px;border:1px solid var(--line);background:none;cursor:pointer}
+    .palette{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:6px}
+    button{min-height:38px;border:1px solid var(--line);background:#222b2e}
+    #status:empty{display:none}textarea{width:100%}
     figure>img{display:block;width:96px;height:96px;margin:16px auto 34px}
     .samples{display:flex;align-items:center;gap:12px;margin-top:18px;border-top:1px solid var(--line);padding-top:16px;font:12px OpenMono,monospace;color:var(--muted)}
   </style>
@@ -17,7 +28,7 @@
   <header><a class="brand" href="/">Péter Szarvas</a><span class="division">/ &nbsp; ORBITAL INDEX</span></header>
   <main>
     <h1 id="afterglow">Copperline</h1>
-    <figure>
+    <div class="editor"><figure>
       <img src="afterglow-copperline.svg" alt="Touching copper and off-white rings around a dark center, framed by four corner marks">
       <figcaption class="samples">
         <img src="afterglow-copperline-favicon.svg" width="16" alt="">
@@ -25,6 +36,21 @@
         Péter Szarvas
       </figcaption>
     </figure>
+    <form hidden>
+      <label for="hole">Hole radius <output for="hole"></output><input id="hole" type="range" min="2" max="18" step=".5" value="12"></label>
+      <label for="inner">Inner ring width <output for="inner"></output><input id="inner" type="range" min=".5" max="6" step=".5" value="4"></label>
+      <label for="outer">Outer ring width <output for="outer"></output><input id="outer" type="range" min=".5" max="6" step=".5" value="4"></label>
+      <div class="palette">
+        <label>Outer ring<input id="outerColor" type="color" value="#e59c70"></label>
+        <label>Inner ring<input id="innerColor" type="color" value="#ede7dc"></label>
+        <label>Center<input id="centerColor" type="color" value="#101618"></label>
+        <label>Background<input id="background" type="color" value="#101618"></label>
+        <label>Corner marks<input id="corners" type="color" value="#657578"></label>
+      </div>
+      <button type="button" id="copy">Copy setup code</button>
+      <textarea id="code" aria-label="Setup code" rows="5" readonly hidden></textarea>
+      <small id="status" role="status"></small>
+    </form></div>
   </main>
 </body>
 </html>
