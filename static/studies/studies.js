@@ -1,7 +1,7 @@
-import {brain,gravity,globe,waveform,chip} from './forms.js';
+import {terminal,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
-  {slug:'brain', name:'Who am I?', type:'Cortical folds', form:brain, color:'#ffae9f', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Turn brain','Side view'], modes:['Lateral','Oblique']},
+  {slug:'crt', name:'Who am I?', type:'CRT terminal', form:terminal, color:'#87efbd', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Turn terminal','Front view'], modes:['Console','Side view']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},

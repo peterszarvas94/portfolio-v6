@@ -1,54 +1,57 @@
-// Sample an illustrated lateral cortex. Closely spaced strands describe the
-// folds; the cerebellum and tapering stem sit below the rear of the cortex.
-const cortex = [
-  'M36 101 Q23 91 33 75 Q29 61 46 54 Q46 39 63 36 Q71 20 90 23 Q105 11 124 17 Q142 9 156 17 Q175 13 185 23 Q208 22 216 39 Q235 44 235 59 Q251 71 244 87 Q252 100 238 111 Q230 126 210 123 Q196 133 177 124 Q168 118 155 122 Q145 138 127 136 Q109 145 94 130 Q78 130 74 116 Q48 124 36 101',
-  'M40 89 Q43 72 56 70 Q71 67 65 54 Q61 44 75 37',
-  'M37 99 Q52 108 60 93 Q66 80 78 82 Q92 85 91 71 Q87 61 96 53',
-  'M53 111 Q72 111 75 98 Q80 87 95 92 Q108 96 116 84',
-  'M76 64 Q86 60 81 49 Q75 37 89 32 Q101 28 103 20',
-  'M96 82 Q106 71 102 62 Q98 53 109 46 Q119 40 112 26',
-  'M114 74 Q125 69 119 58 Q117 52 128 43 Q136 36 130 23',
-  'M126 85 Q137 76 132 64 Q129 57 143 47 Q155 39 147 22',
-  'M76 113 Q87 101 101 102 Q115 102 125 93 Q141 85 148 76 Q153 65 166 62',
-  'M90 119 Q99 108 113 111 Q129 114 140 99 Q149 90 162 89',
-  'M105 128 Q115 120 127 122 Q141 119 150 107 Q161 97 177 100',
-  'M160 22 Q174 34 162 46 Q151 57 152 65',
-  'M182 29 Q193 41 179 50 Q162 54 171 70 Q177 79 161 82',
-  'M200 37 Q211 50 196 58 Q180 65 186 78 Q194 86 177 91',
-  'M218 47 Q226 60 211 67 Q196 73 202 86 Q208 96 191 103',
-  'M235 71 Q238 81 223 87 Q214 92 217 100 Q222 108 209 114',
-  'M157 116 Q170 105 183 111 Q193 118 203 112'
-];
-function samplePath(d) {
-  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
-  path.setAttribute('d',d);
-  const length = path.getTotalLength();
-  return Array.from({length:Math.ceil(length*2)},(_,i)=>path.getPointAtLength(i/2));
-}
-const folds = cortex.flatMap(samplePath);
 const tau = 2*Math.PI;
 
-export function brain([angle,cross,r,light],i,t,alternate) {
-  let x,y,z;
-  if(i%10<8){
-    const p=folds[Math.floor(r*folds.length)];
-    x=(p.x-139+3.4*Math.cos(angle)*light)/83;
-    y=(p.y-84+3.4*Math.sin(angle)*light)/83;
-    z=.48*Math.sqrt(Math.max(0,1-(x/1.4)**2-(y/.95)**2))+.022*Math.sin(cross);
-  }else if(i%10===8){
-    const lat=Math.asin(2*r-1);
-    x=.52+.39*Math.cos(lat)*Math.cos(angle);
-    y=.53+.27*Math.sin(lat);
-    z=.29*Math.cos(lat)*Math.sin(angle);
-    y=Math.round(y*42)/42;
-  }else{
-    x=.17+.17*r+.095*(1-.5*r)*Math.cos(angle);
-    y=.46+.64*r;
-    z=.07*Math.sin(angle);
+// Project a square perimeter onto a superellipse: long straight CRT edges
+// with rounded corners, sampled without bunching up along the flat sides.
+function bezel(angle,width,height){
+  const u=Math.cos(angle), v=Math.sin(angle);
+  const radius=(u**8+v**8)**(-1/8);
+  return [u*radius*width,v*radius*height];
+}
+
+function terminalPoint([angle,b,r],i){
+  const part=i%100, v=b/tau;
+  if(part<41){
+    const band=part<12?0:part<21?1:r;
+    const [x,y]=bezel(angle,.84+.22*band,.59+.22*band);
+    return [x,y-.16+.05*band,.73+.03*band,.12+.4*band];
   }
-  const yaw=.18*Math.sin(t*.38)+(alternate?.52:.16);
-  const pulse=Math.max(0,Math.cos(x*3-t*1.6))**18;
-  return [x*Math.cos(yaw)+z*Math.sin(yaw),y-.08*x,z+.35*pulse];
+  if(part<58){
+    // The top and right side taper toward the back of the tube.
+    const depth=part<46?1:r;
+    const width=1.06-depth*.28, height=.81-depth*.24;
+    const [x,y]=bezel(angle*.5-Math.PI/2,width,height);
+    const top=part%2===0;
+    return [top?(2*v-1)*width:x,top?-height-.11:y-.11,.76-1.42*depth,-.35];
+  }
+  if(part<69){
+    const row=Math.floor(v*11);
+    const depth=.25+r*.59;
+    return [1.06-depth*.28,-.45+row*.049,.76-depth*1.42,.5];
+  }
+  if(part<80){
+    const y=(Math.floor(v*34)/33-.5)*1.03, x=(r-.5)*1.51;
+    return [x,y-.16,.73+.07*(1-x*x-y*y),-.83];
+  }
+  if(part<88){
+    // Phosphor prompt and block cursor sit on the curved glass.
+    const x=part<85?-.52+.13*(1-Math.abs(2*r-1)):-.28+.13*v;
+    const y=part<85?-.35+.2*r:-.20+.039*r;
+    return [x,y,.80,1];
+  }
+  if(part<91)return [.61+.16*v,.51+.025*r,.78,.85];
+  if(part<94)return [(.5-v)*.68,.69+.2*r,.08,-.15];
+  const [x,z]=bezel(angle,.77,.53);
+  return [x,.91+.11*v,z,.33];
+}
+const terminalPoints=[];
+export function terminal(grain,i,t,alternate){
+  const [x,y,z,shade]=terminalPoints[i]??=terminalPoint(grain,i);
+  const yaw=(alternate?-.99:-.34)+.045*Math.sin(t*.58);
+  const depth=z*Math.cos(yaw)-x*Math.sin(yaw);
+  const scan=(t*.24)%1;
+  const phosphor=i%100>=69 && i%100<80;
+  const glow=phosphor?1.35*Math.max(0,1-Math.abs(y+.68-scan)/.07):0;
+  return [x*Math.cos(yaw)+z*Math.sin(yaw),y*.98+depth*.19,shade+glow];
 }
 
 export function gravity([a,b,r],i,t,alternate) {
