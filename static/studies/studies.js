@@ -154,11 +154,12 @@ let index=0, alternate=false, time=0, frame=0, last=0;
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=preference.matches;
 const pageNames={'event-horizon':'',gravity:'projects',relay:'open-source',echo:'experience',chip:'lab'};
+const compactNames=['About','Projects','Tools','Work','Lab'];
 const cards=studies.map((study,i)=>{
   const card=document.createElement('a');
   const page=pageNames[study.slug];
   card.href=page?'/?page='+page:'/';
-  card.innerHTML=`<div class="thumb"><canvas aria-hidden="true"></canvas><span>${number(i)}</span></div><div class="card-caption">${study.name}<small aria-hidden="true">↗</small></div>`;
+  card.innerHTML=`<div class="thumb"><canvas aria-hidden="true"></canvas><span>${number(i)}</span></div><div class="card-caption"><span class="full-name">${study.name}</span><span class="compact-name">${compactNames[i]}</span><small aria-hidden="true">↗</small></div>`;
   $('nav').append(card);return card;
 });
 function render(){draw($('#scene'),index,time,alternate)}
