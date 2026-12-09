@@ -25,7 +25,7 @@ let gpu=null;
 const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
-let origin=null, morphStart=0, painted=false;
+let origin=null, morphStart=0, morphDuration=.8, painted=false;
 let blendFrom=0, blendStart=0;
 let launchTime=0;
 let recallAt=null;
@@ -65,7 +65,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   }
   const study=studies[index];
   const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9))*(mini?1:zoom);
-  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
+  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/morphDuration);
   const mix=progress*progress*(3-2*progress);
   const yaw=mini?0:angle;
   const tilt=mini?(vortex?-.12:0):pitch;
@@ -206,13 +206,14 @@ function controls(){
   if(recallAt!==null)$('#mode').textContent='MODE / LANDING';
   render();
 }
-function beginMorph(){
+function beginMorph(duration=.8){
   origin=null;
   if(painted&&!paused){
     if(gpu){gpu.snapshot();origin=true}
     else origin=positions.slice();
   }
   morphStart=time;
+  morphDuration=duration;
 }
 if(navigator.gpu){
   try{
@@ -335,8 +336,9 @@ function fallback(reason){
 }
 new ResizeObserver(redraw).observe(document.body);
 new ResizeObserver(render).observe($('.field'));
-setupFullscreen($('.stage'),()=>{
+setupFullscreen($('.stage'),duration=>{
   pointers.clear();pinch=null;drag=null;
-  setZoom(1,true);
+  if(duration)beginMorph(duration/1000);
+  setZoom(1,!duration);
 });
 select();motion();scrollToTop();
