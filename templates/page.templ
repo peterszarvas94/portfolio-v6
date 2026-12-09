@@ -9,12 +9,12 @@ templ Page() {
 			<meta name="description" content="Péter Szarvas. From systems administration to full-stack development. Building simple software that works."/>
 			<title>Péter Szarvas</title>
 			<meta name="color-scheme" content="light"/>
-			<link rel="canonical" href="https://peterszarvas.hu/"/>
-			<link rel="icon" href="/favicon.ico" sizes="32x32"/>
+			<link rel="canonical" href="https://peterszarvas.hu/cv/"/>
+			<link rel="icon" href="/static/brand/favicon.ico" sizes="32x32"/>
 			<link rel="icon" type="image/svg+xml" href={ templ.SafeURL(faviconHref()) }/>
-			<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+			<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png"/>
 			<meta property="og:type" content="website"/>
-			<meta property="og:url" content="https://peterszarvas.hu/"/>
+			<meta property="og:url" content="https://peterszarvas.hu/cv/"/>
 			<meta property="og:title" content="Péter Szarvas"/>
 			<meta property="og:description" content="I build web applications."/>
 			<meta property="og:image" content="https://peterszarvas.hu/static/brand/og.png"/>
@@ -30,6 +30,7 @@ templ Page() {
 			<a class="skip-link" href="#content">Skip to content</a>
 			<nav class="page-nav" aria-label="Resume">
 				<div class="resume-actions">
+					<a class="btn" href="/">Portfolio</a>
 					<a class="btn btn-amber" href="/resume.pdf" download="Peter-Szarvas-resume.pdf">Save resume <span aria-hidden="true">↓</span></a>
 					<button type="button" class="btn" onclick="document.fonts.ready.then(() => window.print())">Print resume</button>
 				</div>

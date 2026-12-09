@@ -48,10 +48,10 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		pdf := &resumeSync{page: "http://localhost:" + port + "/"}
+		pdf := &resumeSync{page: "http://localhost:" + port + "/cv/"}
 		go pdf.refreshLogged() // the page may have changed since static/resume.pdf was printed
 		log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			page := r.URL.Path == "/" || strings.HasSuffix(r.URL.Path, ".html")
+			page := strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(r.URL.Path, ".html")
 			if page || r.URL.Path == "/resume.pdf" {
 				buildMu.Lock()
 				err := build()
@@ -93,8 +93,8 @@ func build() error {
 		return fmt.Errorf("resume.pdf missing; run `mise run resume-pdf`: %w", err)
 	}
 	for _, name := range []string{"favicon.ico", "apple-touch-icon.png"} {
-		if err := copyFile(filepath.Join("static/brand", name), filepath.Join(outDir, name)); err != nil {
-			return fmt.Errorf("%s missing; run `mise run brand`: %w", name, err)
+		if err := copyFile(filepath.Join("static/studies", name), filepath.Join(outDir, name)); err != nil {
+			return fmt.Errorf("portfolio icon %s: %w", name, err)
 		}
 	}
 	err := filepath.WalkDir("static", func(path string, d fs.DirEntry, err error) error {
@@ -123,7 +123,17 @@ func build() error {
 		return err
 	}
 
-	page, err := os.Create(filepath.Join(outDir, "index.html"))
+	for _, dir := range []string{"cv", "studies"} {
+		if err := os.MkdirAll(filepath.Join(outDir, dir), 0o755); err != nil {
+			return err
+		}
+	}
+	for _, path := range []string{"index.html", "studies/index.html"} {
+		if err := copyFile("static/studies/index.html", filepath.Join(outDir, path)); err != nil {
+			return err
+		}
+	}
+	page, err := os.Create(filepath.Join(outDir, "cv", "index.html"))
 	if err != nil {
 		return err
 	}
@@ -161,7 +171,7 @@ func (s *resumeSync) refresh() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	buildMu.RLock()
-	page, err := os.ReadFile(filepath.Join(outDir, "index.html"))
+	page, err := os.ReadFile(filepath.Join(outDir, "cv", "index.html"))
 	buildMu.RUnlock()
 	if err != nil {
 		return err

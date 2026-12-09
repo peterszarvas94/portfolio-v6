@@ -1,6 +1,6 @@
 # Péter Szarvas
 
-A deliberately small, single-page portfolio and résumé, built as a static site. A templ template is rendered to `public/index.html` at build time; Caddy serves the files. OpenMono is self-hosted; its license is in `static/fonts/OFL.txt`.
+A particle portfolio with five sections and a printable résumé, built as a static site. `static/studies/index.html` supplies the homepage and `/studies/` alias; the résumé template renders to `/cv/`. Caddy serves the files. OpenMono is self-hosted; its license is in `static/fonts/OFL.txt`.
 
 ## Develop
 
@@ -20,7 +20,9 @@ Career content lives in `templates/page.templ`. Employer year ranges come from t
 
 ## Logo and icons
 
-The logo is a "P" in OpenMono Bold, black on an amber square with an inked border. `templates/logo.go` reads the bold font file and converts the glyph outline to a path (an SVG image cannot load web fonts), then draws every format from it. The page inlines the SVG as a data URI for the favicon.
+The portfolio uses the orbital P in `static/studies/orbit.svg` for its header and SVG favicon. Its raster companions in the same directory are published as `/favicon.ico` and `/apple-touch-icon.png`.
+
+The résumé retains its OpenMono P, black on an amber square with an inked border. `templates/logo.go` reads the bold font file and converts the glyph outline to a path, then draws every format from it. The résumé inlines the SVG as a data URI for its favicon.
 
 `mise run brand` writes the files below to `static/brand/`; they are committed. Regenerate them after changing the logo, the name or the intro.
 
@@ -28,8 +30,8 @@ The logo is a "P" in OpenMono Bold, black on an amber square with an inked borde
 | --- | --- |
 | `logo.svg` | The logo, scalable |
 | `logo.png` | The logo, 1024×1024 |
-| `apple-touch-icon.png` | 180×180, also served at `/apple-touch-icon.png` |
-| `favicon.ico` | 16, 32 and 48 px, also served at `/favicon.ico` |
+| `apple-touch-icon.png` | Résumé icon, 180×180 |
+| `favicon.ico` | Résumé icon, 16, 32 and 48 px |
 | `og.png` | 1200×630 link preview (`og:image`): logo, name, intro and domain |
 
 ## Résumé PDF
@@ -46,7 +48,8 @@ Routes handled by Caddy:
 
 | Path | Result |
 | --- | --- |
-| `/` | The page |
+| `/`, `/studies/` | Interactive portfolio |
+| `/cv/` | Printable résumé |
 | `/resume`, `/resume/`, `/resume/index.html` | 302 to `/resume.pdf`, which downloads |
 | `/resume.pdf` | The PDF, downloaded as `Peter-Szarvas-resume.pdf` |
 | `/static/Szarvas_Peter_resume.pdf` | 301 to `/resume.pdf` (the old PDF link) |

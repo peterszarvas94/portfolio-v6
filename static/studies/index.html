@@ -3,24 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Orbital Index — Motion studies</title>
-  <link rel="icon" href="../brand/favicon.ico">
-  <link rel="stylesheet" href="studies.css">
-  <script type="module" src="studies.js"></script>
+  <title>Péter Szarvas — Full-stack developer</title>
+  <meta name="description" content="Péter Szarvas, full-stack developer in Martonvásár, Hungary. Independent projects, open-source tools, experience and experiments in self-hosting.">
+  <meta name="theme-color" content="#101416">
+  <meta property="og:title" content="Péter Szarvas — Full-stack developer">
+  <meta property="og:description" content="Web applications, open-source tools and experiments in self-hosting.">
+  <link rel="icon" type="image/svg+xml" href="/static/studies/orbit.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/studies/studies.css">
+  <script type="module" src="/static/studies/studies.js"></script>
 </head>
 <body>
-  <header><div class="brand"><svg aria-hidden="true" viewBox="0 0 42 36"><g fill="none" stroke="currentColor" stroke-width="2.5" transform="rotate(-32 21 18)"><ellipse cx="21" cy="18" rx="20" ry="8"/><circle cx="21" cy="18" r="13"/></g></svg> Orbital Index</div><span class="division">/ &nbsp; DESIGN LAB</span><button id="motion"></button></header>
+  <header><a class="brand" href="#event-horizon"><img src="/static/studies/orbit.svg" width="38" height="38" alt="">Péter Szarvas</a><span class="division">/ &nbsp; FULL-STACK DEVELOPER</span><a class="resume-link" href="/cv/">Résumé</a><button id="motion">Pause</button></header>
   <main>
-    <div class="section"><span><i></i> MOTION STUDIES</span><span>COLLECTION &nbsp; / &nbsp; VOL. 01</span></div>
+    <div class="section"><span><i></i> PORTFOLIO</span><span>MARTONVÁSÁR &nbsp; / &nbsp; HUNGARY</span></div>
     <section class="stage" aria-labelledby="title">
       <div class="field"><canvas id="scene" class="turnable" aria-hidden="true"></canvas></div>
       <div class="coordinates">FIG. <span id="figure"></span> &nbsp; / &nbsp; SIMULATION</div>
-      <article><div class="tag" id="type"></div><h1 id="title"></h1><p id="description"></p><button id="action"></button></article>
+      <article><div class="tag" id="type">FULL-STACK DEVELOPER</div><h1 id="title">Péter Szarvas</h1><p id="description">I build web applications.</p><button id="action"></button></article>
       <div class="status"><span>SYS : <b id="system"></b></span><span class="scale" aria-hidden="true"></span><span id="mode"></span></div>
     </section>
-    <div class="section library"><span>STUDY INDEX</span><span>01 — 05</span></div>
-    <nav aria-label="Choose a motion study"></nav>
+    <div class="section library"><span>EXPLORE</span><span>01 — 05</span></div>
+    <nav aria-label="Portfolio sections"></nav>
+    <div class="details">
+      <section data-page="event-horizon">
+        <h2>About me</h2>
+        <p>I build web applications and the systems they run on. I started in Windows Server administration and now build full-stack software at Eviden / Atos. Outside work, I run a homelab and build independent projects like Bandcash.</p>
+        <p>I like Go or Rails, server-rendered HTML, htmx and Datastar. Plain CSS and JavaScript go a long way. I’ve also worked with React, Next.js and Astro.</p>
+        <a href="/resume.pdf" download="Peter-Szarvas-resume.pdf">Download résumé ↓</a>
+      </section>
+      <section data-page="gravity">
+        <h2>Independent work</h2>
+        <dl>
+          <dt><a href="https://bandcash.app">Bandcash ↗</a><small>2026–present</small></dt><dd>A production app for splitting band payments. I designed, built and deployed it with Go, templ, Datastar and SQLite.</dd>
+          <dt><a href="https://szarvaspongrac.hu">Szarvas Pongrác ↗</a><small>2025</small></dt><dd>A visual artist’s portfolio, built with Go, templ, Datastar, PocketBase and Tailwind CSS.</dd>
+          <dt><a href="https://szeremletanc.hu">Szeremlei Néptáncegyüttes ↗</a><small>2023</small></dt><dd>A folk dance group’s website, built with Astro and headless WordPress.</dd>
+          <dt><a href="https://pantlikazenekar.hu">Pántlika Zenekar ↗</a><small>2022</small></dt><dd>An Astro website for a folk music band.</dd>
+          <dt><a href="https://wedding.peterszarvas.hu">Wedding invitation ↗</a><small>2022</small></dt><dd>A small website for a big day, made with TypeScript and Vite.</dd>
+        </dl>
+      </section>
+      <section data-page="relay">
+        <h2>Developer tools</h2>
+        <dl>
+          <dt><a href="https://github.com/peterszarvas94/templucide">Templucide ↗</a></dt><dd>A Go CLI that pins a Lucide icon set and generates type-safe templ components.</dd>
+          <dt><a href="https://vanilia.peterszarvas.hu">Vanilia ↗</a></dt><dd>A drop-in rich-text editor with no build step.</dd>
+          <dt><a href="https://tint.peterszarvas.hu">Tint ↗</a></dt><dd>An embeddable editor for Markdown source.</dd>
+          <dt><a href="https://plugins.omarchy.org/plugin.html?id=io.github.peterszarvas94.coolify">Coolify Deployments for Omarchy ↗</a></dt><dd>Tracks deployments in the desktop bar and sends notifications.</dd>
+        </dl>
+      </section>
+      <section data-page="echo">
+        <h2>Work history</h2>
+        <dl>
+          <dt>Eviden / Atos <small>2024–present · Full-stack developer</small></dt><dd>I build reusable UI components and REST endpoints for a public-sector application in an international team of 10+. React, TypeScript, Material UI, NestJS, OpenAPI and Vitest.</dd>
+          <dt>Kyndryl <small>2022–2024 · Full-stack developer</small></dt><dd>One of two developers building and maintaining an internal lead-tracking application with React and JavaScript.</dd>
+          <dt>IBM / Kyndryl <small>2020–2022 · System administrator</small></dt><dd>Deployed and maintained Windows Server across on-premises and Azure environments and handled L2 and L3 escalations. Earned AZ-900 and AZ-104 (the latter now expired).</dd>
+        </dl>
+      </section>
+      <section data-page="chip">
+        <h2>Inside the lab</h2>
+        <p>I like taking things apart far enough to understand how they work. My homelab is where I build servers, use Linux, and experiment with self-hosting and running language models locally.</p>
+        <h3>On my bookshelf</h3>
+        <ul><li><a href="https://hypermedia.systems/">Hypermedia Systems</a></li><li><a href="https://grugbrain.dev/">The Grug Brained Developer</a></li><li><a href="https://www.oreilly.com/library/view/we-programmers-a/9780135344248/">We, Programmers</a></li><li><a href="https://basecamp.com/books#rework">Rework</a></li></ul>
+      </section>
+    </div>
   </main>
-  <footer><span>OI—LAB &nbsp; / &nbsp; EXPERIMENTAL SERIES</span><span>✳ &nbsp; END OF INDEX</span></footer>
+  <footer><a href="mailto:contact@peterszarvas.hu">contact@peterszarvas.hu</a><span><a href="https://github.com/peterszarvas94">GitHub</a> · <a href="https://www.linkedin.com/in/peterszarvas94/">LinkedIn</a></span></footer>
 </body>
 </html>
