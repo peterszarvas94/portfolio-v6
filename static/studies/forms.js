@@ -88,7 +88,22 @@ const easeFlight=value=>{
   return u*u*(3-2*u);
 };
 
-export function globe([a,b,r,light],i,t,launched,recallAt=null){
+const crew=[];
+
+export function prepareSatellites(grains){
+  grains.forEach((grain,i)=>globe(grain,i,0,false));
+  for(let site=0;site<grains.length;site+=397){
+    const [x,y,z]=atlas[site];
+    const distance=i=>(atlas[i][0]-x)**2+(atlas[i][1]-y)**2+(atlas[i][2]-z)**2;
+    const nearby=grains.map((_,i)=>i).filter(i=>!crew[i] && i%397!==0);
+    nearby.sort((a,b)=>distance(a)-distance(b));
+    [site,...nearby.slice(0,7)].forEach((i,corner)=>{
+      crew[i]={site,corner,delay:grains[site][2],brightness:grains[site][3]};
+    });
+  }
+}
+
+export function globe([a,b,r],i,t,launched,recallAt=null){
   if(!atlas[i]){
     const lon=a-Math.PI;
     let lat=Math.asin(2*r-1);
@@ -96,21 +111,29 @@ export function globe([a,b,r,light],i,t,launched,recallAt=null){
     if(!land) lat=Math.round(lat*9)/9;
     atlas[i]=[...globePoint(lon,lat),land?.25:-.68];
   }
-  if(!launched || i%397!==0)return atlas[i];
-  const [x,y,z,shade]=atlas[i];
-  const age=Math.max(0,(recallAt??t)-1.2*r);
+  if(!launched || !crew[i])return atlas[i];
+  const {site,corner,delay,brightness}=crew[i];
+  const [x,y,z]=atlas[site];
+  const [homeX,homeY,homeZ,shade]=atlas[i];
+  const age=Math.max(0,(recallAt??t)-1.2*delay);
   const climb=easeFlight(age/2.5);
   const descent=recallAt===null?0:easeFlight((t-recallAt)/3.2);
   const lift=climb*(1-descent);
   if(!lift)return atlas[i];
-  const radius=1+(.22+.12*light)*lift;
-  let angle=age*(.19+.08*r)*climb;
+  const radius=1+(.22+.12*brightness)*lift;
+  let angle=age*(.19+.08*delay)*climb;
   // Take the short way home along the orbital plane, never through the globe.
   angle=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-descent);
   const east=Math.hypot(x,z)||1;
   const along=Math.sin(angle)*Math.hypot(x,y,z);
   const forward=Math.cos(angle);
-  return [radius*(x*forward+z/east*along),radius*y*forward,
-    radius*(z*forward-x/east*along),shade+(1.4-shade)*lift,
-    climb<1 || descent>0?'#ffe5b6':'#dcfffb',1+2*lift,true];
+  // Eight surface dots fold into the corners of a slowly tumbling cube.
+  const half=.034*lift, spin=.55+delay+t*.22;
+  const dx=corner&1?half:-half, dy=corner&2?half:-half, dz=corner&4?half:-half;
+  const side=dx*Math.cos(spin)+dz*Math.sin(spin);
+  const depth=dz*Math.cos(spin)-dx*Math.sin(spin);
+  return [radius*(x*forward+z/east*along)+(homeX-x)*(1-lift)+side,
+    radius*y*forward+(homeY-y)*(1-lift)+dy*.91-depth*.41,
+    radius*(z*forward-x/east*along)+(homeZ-z)*(1-lift)+depth*.91+dy*.41,
+    shade+(1.4-shade)*lift,climb<1 || descent>0?'#ffe5b6':'#dcfffb',1+.6*lift,true];
 }

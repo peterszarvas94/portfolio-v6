@@ -1,4 +1,4 @@
-import {horizon,schwarzschildRadius,gravity,globe,waveform,chip} from './forms.js';
+import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,waveform,chip} from './forms.js';
 import {imageRadius} from './schwarzschild.js';
 
 const studies = [
@@ -17,6 +17,7 @@ function random() {
   return seed / 4294967296;
 }
 const grains = Array.from({length:6800}, () => [random()*tau,random()*tau,random(),random()]);
+prepareSatellites(grains);
 const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
