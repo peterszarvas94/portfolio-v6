@@ -255,15 +255,25 @@ const scene=$('.field');
 const zoomInput=$('#zoom');
 const pointers=new Map();
 let pinch=null;
-function setZoom(value){
-  zoomInput.value=value;
-  zoom=zoomInput.valueAsNumber;
-  const reading=zoom.toFixed(2)+'×';
-  $('#zoom-reading').textContent=reading;
-  zoomInput.setAttribute('aria-valuetext',reading);
-  render();
+let zoomFrame=0;
+const zoomReading=$('#zoom-reading');
+function setZoom(value,{duration=180,fromSlider=false}={}){
+  cancelAnimationFrame(zoomFrame);
+  const start=performance.now(),from=zoom;
+  const target=Math.min(Number(zoomInput.max),Math.max(Number(zoomInput.min),value));
+  function update(now){
+    const progress=duration && !preference.matches && from!==target?Math.min(1,(now-start)/duration):1;
+    zoom=target+(from-target)*(1-progress)**3;
+    if(!fromSlider)zoomInput.value=zoom;
+    zoomReading.textContent=zoom.toFixed(2)+'×';
+    zoomInput.setAttribute('aria-valuetext',zoomInput.valueAsNumber.toFixed(2)+'×');
+    if(paused || progress===1)render();
+    if(progress<1)zoomFrame=requestAnimationFrame(update);
+  }
+  update(start);
 }
-zoomInput.oninput=()=>setZoom(zoomInput.valueAsNumber);
+zoomInput.oninput=()=>setZoom(zoomInput.valueAsNumber,{fromSlider:true});
+$('#zoom-reset').onclick=()=>setZoom(1,{duration:350});
 function separation(){
   const [a,b]=pointers.values();
   return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
@@ -329,6 +339,6 @@ new ResizeObserver(redraw).observe(document.body);
 new ResizeObserver(render).observe($('.field'));
 setupFullscreen($('.stage'),()=>{
   pointers.clear();pinch=null;drag=null;
-  setZoom(1);
+  setZoom(1,{duration:0});
 });
 select();motion();scrollToTop();
