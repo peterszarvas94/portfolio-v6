@@ -39,8 +39,8 @@ export async function createRenderer(grains,crew,studies,onFailure){
     const seeds=upload(data), rays=upload(paths);
     const destinations=device.createBuffer({size:crew.filter(Boolean).length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
     const bytesPerDot=32;
-    const mainCount=grains.length*3/4;
-    const origins=device.createBuffer({size:mainCount*bytesPerDot,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+    const baseCount=grains.length*3/4;
+    const origins=device.createBuffer({size:grains.length*bytesPerDot,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
     const values=new Float32Array(20), integers=new Uint32Array(values.buffer);
     const uniforms=device.createBuffer({size:values.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     const colors=studies.map(({color})=>rgbChannels(color));
@@ -53,7 +53,7 @@ export async function createRenderer(grains,crew,studies,onFailure){
       return {dots,count,simulation:group(compute,[[0,uniforms],[1,seeds],[2,rays],[3,origins],[4,dots],[6,destinations]]),
         rendering:group(sprites,[[0,uniforms],[5,dots]])};
     }
-    const main=stream(mainCount), thumbnails=stream(grains.length/2), background=group(sky,[[0,uniforms]]);
+    const main=stream(grains.length), thumbnails=stream(grains.length/2), background=group(sky,[[0,uniforms]]);
     const contexts=new Map();
     let active=true;
     function fail(reason){
@@ -72,7 +72,7 @@ export async function createRenderer(grains,crew,studies,onFailure){
         encoder.copyBufferToBuffer(main.dots,0,origins,0,main.dots.size);
         device.queue.submit([encoder.finish()]);
       },
-      draw(canvas,{w,h,unit,particleSize,index,time,state,yaw,pitch,mini,recallAt,mix,center}){
+      draw(canvas,{w,h,unit,particleSize,detail,index,time,state,yaw,pitch,mini,recallAt,mix,center}){
         try{
           if(!contexts.has(canvas)){
             const ctx=canvas.getContext('webgpu');
@@ -88,17 +88,20 @@ export async function createRenderer(grains,crew,studies,onFailure){
           values[11]=mix;
           values.set(colors[index],12);
           values.set(center,16);
+          values[18]=detail;
+          integers[19]=baseCount;
           device.queue.writeBuffer(uniforms,0,values);
           const encoder=device.createCommandEncoder();
           const simulation=encoder.beginComputePass();
           simulation.setPipeline(compute);
           simulation.setBindGroup(0,stream.simulation);
-          simulation.dispatchWorkgroups(Math.ceil(stream.count/64));
+          const count=mini || detail>0?stream.count:baseCount;
+          simulation.dispatchWorkgroups(Math.ceil(count/64));
           simulation.end();
           const view=contexts.get(canvas).getCurrentTexture().createView();
           const pass=encoder.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
           pass.setPipeline(sky);pass.setBindGroup(0,background);pass.draw(3);
-          pass.setPipeline(sprites);pass.setBindGroup(0,stream.rendering);pass.draw(4,stream.count);
+          pass.setPipeline(sprites);pass.setBindGroup(0,stream.rendering);pass.draw(4,count);
           pass.end();
           device.queue.submit([encoder.finish()]);
         }catch(error){fail(error.message);}

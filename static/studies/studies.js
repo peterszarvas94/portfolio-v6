@@ -72,9 +72,10 @@ function draw(canvas,index,time,alternate,mini=false) {
   const state=!mini&&(vortex||study.form===waveform||study.form===chip)?actionBlend():alternate;
   const formTime=study.form===globe&&!mini?time-launchTime:time;
   const center=study.form===chip?chipCenter(yaw,tilt,state):[0,0];
-  const particleSize=mini?1:1.9*Math.max(1,zoom);
+  const particleSize=mini?1:1.9;
+  const detail=mini?0:Math.max(0,(zoom-1)/(maxZoom-1));
   if(gpu){
-    gpu.draw(canvas,{w,h,unit,particleSize,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix,center});
+    gpu.draw(canvas,{w,h,unit,particleSize,detail,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix,center});
     if(!mini){painted=true;if(progress===1)origin=null}
     return;
   }
@@ -97,7 +98,8 @@ function draw(canvas,index,time,alternate,mini=false) {
   const rs=schwarzschildRadius(state);
   for(let i=0;i<grains.length;i++){
     // Keep complete groups of four so the secondary lens images and chip edges survive.
-    if(i%8>=4)continue;
+    const visibility=i%8<4?1:Math.min(1,Math.max(0,detail*2-grains[i-i%4][1]/tau));
+    if(!visibility)continue;
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
@@ -130,7 +132,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(airborne && mix===1 && cameraDepth<0 && x*x+y*y<1)continue;
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     const sphere=sphereSprite(tint??(light>.91?palette.highlight:accent));
-    ctx.globalAlpha=opacity;
+    ctx.globalAlpha=opacity*visibility;
     ctx.drawImage(sphere,x-diameter/2,y-diameter/2,diameter,diameter);
   }
   ctx.globalAlpha=1;

@@ -13,7 +13,7 @@ struct View {
   time:f32, state:f32, yaw:f32, pitch:f32,
   scene:u32, mini:u32, recall:f32, morph:f32,
   accent:vec4f,
-  center:vec2f,
+  center:vec2f, detail:f32, baseCount:u32,
 }
 struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
@@ -126,7 +126,13 @@ fn atlas(s:Seed)->Dot {
   let n=id.x;
   if n>=arrayLength(&dots) {return;}
   // Keep three groups of four per sixteen seeds; thumbnails keep every other group.
-  let i=select(n/12u*16u+n%12u,n/4u*8u+n%4u,v.mini!=0u);
+  var i=select(n/12u*16u+n%12u,n/4u*8u+n%4u,v.mini!=0u);
+  var visibility=1.;
+  if n>=v.baseCount {
+    let extra=n-v.baseCount;
+    i=extra/4u*16u+12u+extra%4u;
+    visibility=clamp(v.detail*2.-seeds[i-i%4u].grain.y/tau,0.,1.);
+  }
   let s=seeds[i];
   let g=s.grain;
   let secondary=v.scene==0u && i%4u==3u;
@@ -164,7 +170,7 @@ fn atlas(s:Seed)->Dot {
     xy=vec2f(xy.x*.988+xy.y*.155,xy.y*.988-xy.x*.155);
     shade-=select(0.,.75,secondary);
   }
-  var alpha=1.;
+  var alpha=visibility;
   if (dot.color.a<0. && v.morph>=1. && camera<0. && length(xy)<1.) || (v.mini!=0u && g.w<.5) {alpha=0.;}
   dot.pos=vec4f(xy,shade,1);
   if v.morph<1. {dot.pos=mix(origins[n].pos,dot.pos,v.morph);}
