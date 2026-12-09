@@ -6,11 +6,7 @@ const source = await fetch(preview.src);
 if (!source.ok) throw new Error('Logo could not be loaded');
 const logo = new DOMParser().parseFromString(await source.text(), 'image/svg+xml').documentElement;
 const group = logo.querySelector('g');
-const [outer, inner] = group.querySelectorAll('circle');
-const center = inner.cloneNode(false);
-center.removeAttribute('stroke');
-center.removeAttribute('stroke-width');
-inner.after(center);
+const [outer, inner, center] = group.querySelectorAll("circle");
 const code = document.querySelector('#code');
 const status = document.querySelector('#status');
 

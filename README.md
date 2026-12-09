@@ -20,7 +20,7 @@ Career content lives in `templates/page.templ`. Employer year ranges come from t
 
 ## Logo and icons
 
-The portfolio uses the orbital P in `static/studies/orbit.svg` for its header and SVG favicon. Its raster companions in the same directory are published as `/favicon.ico` and `/apple-touch-icon.png`.
+The portfolio uses the framed Copperline logo in `static/studies/marks/afterglow-copperline.svg` for its header and the corner-free version for favicons. Its raster companions in `static/studies/` are published as `/favicon.ico` and `/apple-touch-icon.png`.
 
 The résumé retains its OpenMono P, black on an amber square with an inked border. `templates/logo.go` reads the bold font file and converts the glyph outline to a path, then draws every format from it. The résumé inlines the SVG as a data URI for its favicon.
 
