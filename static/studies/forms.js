@@ -66,14 +66,14 @@ export function chip([a,b,r,light],i,t,alternate){
   return [x*Math.cos(yaw)+z*Math.sin(yaw),depth*.47+height*.88,depth*.88-height*.47,light*.4];
 }
 
-export function waveform([a,b,r],i,t,alternate){
-  const x=(a/tau-.5)*3.1;
-  const strand=(Math.floor(r*33)-16)/16;
-  const phase=x*(alternate?6.6:4.7)-t*1.35+strand*.75;
-  const envelope=Math.exp(-.65*x*x);
-  const y=Math.sin(phase)*envelope*(.69+.14*strand)+strand*.15;
-  const pulse=Math.cos(x*3-t*2)**8;
-  return [x,y-x*.10+.009*Math.sin(b),strand*.32,pulse*.45];
+export function waveform(grain,i,t,alternate){
+  // Lay the shared particles on one plane; only the wave intensity travels.
+  const x=((i%85)/84-.5)*2.5;
+  const z=(Math.floor(i/85)/79-.5)*2.35;
+  const phase=(x+.28*z)*(alternate?11:6)-t*1.3;
+  const crest=((1+Math.cos(phase))*.5)**3;
+  const depth=z*.93-x*.37;
+  return [x*.93+z*.37,depth*.53,depth*.85,-.55+1.6*crest,undefined,.8+.65*crest];
 }
 
 export function globePoint(lon,lat){
