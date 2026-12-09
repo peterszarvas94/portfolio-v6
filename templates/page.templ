@@ -51,8 +51,10 @@ templ Page() {
 				</header>
 				@WorkExperience()
 				<section class="projects" id="independent-projects">
-					<h2>Independent projects</h2>
-					<p class="aside">Solo building and maintaining with AI assistance</p>
+					<header>
+						<h2>Independent projects</h2>
+						<p class="aside">Solo building and maintaining with AI assistance</p>
+					</header>
 					<ul class="dash-list">
 						@ProjectEntry("Bandcash", "bandcash.app", "A payment management SaaS app for music bands.")
 						@ProjectEntry("Szarvas Pongrác", "szarvaspongrac.hu", "Portfolio site for a visual artist.")
@@ -62,8 +64,10 @@ templ Page() {
 					</ul>
 				</section>
 				<section class="projects" id="developer-tools">
-					<h2>Developer tools</h2>
-					<p class="aside">Building tools for myself and others</p>
+					<header>
+						<h2>Developer tools</h2>
+						<p class="aside">Building tools for myself and others</p>
+					</header>
 					<ul class="dash-list">
 						@ProjectEntry("Templucide", "github.com/peterszarvas94/templucide", "Go CLI to generate typed Lucide icon components.")
 						@ProjectEntry("Vanilia Editor", "vanilia.peterszarvas.hu", "Dependency-free rich-text editor web component.")
@@ -89,8 +93,9 @@ templ Page() {
 			</main>
 			<div class="colophon">
 				<div class="version-picker">
-					<select class="version-select" aria-label="Site version">
+					<select class="version-select site-button" aria-label="Site version">
 						<option value="" selected>v6-2026</option>
+						<option value="https://v5.peterszarvas.hu">v5-2026</option>
 						<option value="https://v4.peterszarvas.hu">v4-2026</option>
 						<option value="https://v3.peterszarvas.hu">v3-2026</option>
 						<option value="https://v2.peterszarvas.hu">v2-2023</option>
@@ -104,7 +109,7 @@ templ Page() {
 
 templ ProjectEntry(name, address, description string) {
 	<li>
-		<a href={ templ.URL("https://" + address) } target="_blank" rel="noopener">{ name }</a>: { description }
+		<a href={ templ.URL("https://" + address) } target="_blank" rel="noopener">{ name }</a><span class="project-description">{ description }</span>
 	</li>
 }
 

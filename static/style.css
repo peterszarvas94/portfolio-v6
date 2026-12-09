@@ -222,29 +222,8 @@ a {
   align-items: center;
 }
 
-.version-select {
-  appearance: none;
-  padding: 7px 2.5ch 7px 1ch;
-  font: inherit;
-  line-height: 1;
-  text-transform: uppercase;
-  letter-spacing: .12em;
-  color: var(--ink);
-  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath fill='%23111' d='M0 0h8L4 5z'/%3E%3C/svg%3E") no-repeat right .9ch center;
-  border: 1px dotted var(--ink);
-  border-radius: 0;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--paper);
-    border-style: solid;
-    background-color: var(--ink);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath fill='%23fff' d='M0 0h8L4 5z'/%3E%3C/svg%3E");
-  }
-  &:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
-  & option { color: var(--ink); background: var(--paper); }
-}
-
+.version-select { border-radius: 0; }
+.version-select option { color: var(--ink); background: var(--canvas); }
 
 .lore {
   & p { margin-top: var(--space-4); }
@@ -304,18 +283,38 @@ a { text-decoration-color: var(--amber); }
     align-items: end;
   }
   .identity .name-row .aside { align-self: end; }
+  .identity address { font: 1rem/1.55 Arial, Helvetica, sans-serif; }
+  .identity { grid-template-areas: "name city" "actions links"; }
+  .resume-actions { grid-area: actions; align-self: start; }
+  .projects .aside { margin-top: 8px; max-width: 32ch; }
+  .projects .dash-list { list-style: none; padding: 0; }
+  .projects .dash-list li + li { margin-top: 16px; }
+  .projects .dash-list a { font-size: 1.25rem; font-weight: 600; letter-spacing: -.025em; }
+  .project-description { display: block; margin-top: 3px; color: #bac4c3; }
+  .job .aside { font: 12px/1.5 var(--site-mono); }
+  .job ul { list-style: disc; }
+  .label { font-style: normal; }
+
   .job h3 { font-size: 1.2rem; letter-spacing: -.035em; }
   .job ul, .home-extra p { color: #c3cccb; }
-  .version-select { appearance: auto; background: var(--paper); padding: 6px; border: 1px solid var(--shadow); }
-  .version-select:hover { background-image: none; }
+  .colophon { border-top: 1px solid var(--site-line); padding-top: 14px; }
 }
 @media screen and (min-width: 760px) {
   #work-experience, .projects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 6px 24px; align-items: start; }
-  #work-experience .jobs, .projects .dash-list { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
-  .home-extra { padding-inline-start: 34%; }
+  #work-experience .jobs, .projects .dash-list { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .lore { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px 24px; }
+  .lore > :not(h2) { grid-column: 2; margin-block: 0; }
+  .home-extra footer { margin-inline-start: calc((100% - 24px) / 3 + 24px); }
+
 }
 
-@page { size: A4 portrait; margin: 0; }
+@media screen and (max-width: 600px) {
+  .identity { grid-template-areas: "name" "city" "links" "actions"; }
+  .projects .dash-list { margin-top: 16px; }
+}
+
+@page {
+ size: A4 portrait; margin: 0; }
 
 @media print {
   :root {
@@ -355,6 +354,7 @@ a { text-decoration-color: var(--amber); }
 
   /* The story and the call to action stay on screen. */
   .screen-title, .resume-actions, .skip-link, .home-extra, .colophon { display: none; }
+  .project-description::before { content: ': '; }
   /* Links stay clickable in the PDF but print as plain text. */
   a { text-decoration: none; }
 
