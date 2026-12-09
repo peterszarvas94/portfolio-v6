@@ -262,6 +262,8 @@ scene.onpointermove=e=>{
 scene.onlostpointercapture=()=>{drag=null};
 $('#motion').onclick=()=>{paused=!paused;motion()};
 preference.onchange=()=>{paused=preference.matches;motion()};
+history.scrollRestoration='manual';
+function scrollToTop(){window.scrollTo({top:0,left:0,behavior:'instant'})}
 for(const link of [...cards,$('.brand')]){
   link.addEventListener('click',event=>{
     if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
@@ -270,10 +272,11 @@ for(const link of [...cards,$('.brand')]){
       history.pushState(null,'',link.href);
       select();
     }
-    if(matchMedia('(max-width:700px)').matches) $('.stage').scrollIntoView({block:'start'});
+    scrollToTop();
   });
 }
-addEventListener('popstate',select);
+addEventListener('popstate',()=>{select();scrollToTop()});
+addEventListener('pageshow',event=>{if(event.persisted)scrollToTop()});
 document.addEventListener('visibilitychange',motion);
 function redraw(){
   render();
@@ -286,4 +289,4 @@ function fallback(reason){
   redraw();
 }
 new ResizeObserver(redraw).observe(document.body);
-select();motion();
+select();motion();scrollToTop();
