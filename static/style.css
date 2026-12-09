@@ -64,8 +64,6 @@
   --space-7: 48px;
 
   --line: 1.5px;
-  --step: 9px;
-  --rail: 3ch;
   --measure: 68rem;
 
   font-family: Arial, Helvetica, sans-serif;
@@ -156,7 +154,7 @@ a {
   /* Name and intro on the left; the city and contact links share a left edge on the right. */
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "name city" "intro links";
+  grid-template-areas: "name city" ". links";
   column-gap: var(--space-4);
   align-items: start;
   margin-bottom: var(--space-6);
@@ -165,7 +163,6 @@ a {
   & h1 { grid-area: name; align-self: baseline; }
   & .name-row .aside { grid-area: city; align-self: baseline; }
 
-  & .intro { grid-area: intro; margin-top: var(--space-2); }
 
   & address {
     grid-area: links;
@@ -180,83 +177,34 @@ a {
   }
 }
 
-/* Career, newest first: each stage is a role with a rail running past its companies */
-.career {
-  padding: 0;
-  list-style: none;
-}
-
-.stage {
-  & + & { margin-top: var(--space-5); }
-}
-
-.stage-body {
-  display: grid;
-  grid-template-columns: var(--rail) minmax(0, 1fr);
-  column-gap: 1ch;
-  margin-top: var(--space-3);
-}
-
-.rail {
-  position: relative;
-  display: block;
-  margin: var(--space-1) 0 calc(-1 * var(--space-1));
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    border-left: var(--line) solid;
-    transform: translateX(-50%);
-  }
+.jobs {
+  margin-block-start: var(--space-2);
 }
 
 .job {
-  position: relative;
   break-inside: avoid;
 
   & + & { margin-top: var(--space-4); }
 
-  /* Step marker on the rail, level with the company name. */
-  &::before {
-    box-sizing: border-box;
-    content: '';
-    position: absolute;
-    top: .5lh;
-    left: calc(-1ch - var(--rail) / 2);
-    width: var(--step);
-    height: var(--step);
-    border: var(--line) solid var(--ink);
-    border-radius: 50%;
-    background: var(--paper);
-    transform: translate(-50%, -50%);
-  }
-
   & ul {
     margin-top: var(--space-1);
-    padding-left: 2ch;
+    padding-inline-start: 2ch;
     list-style: '- ';
   }
 
   & li + li { margin-top: calc(var(--space-1) / 2); }
 }
 
-.job-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  column-gap: var(--space-3);
-}
-
-.dates, .aside { font-size: var(--text-small); color: var(--muted); }
-.stage-note { margin-top: var(--space-1); }
-/* The "Tech stack:" label in a job or project list. */
+.aside { font-size: var(--text-small); color: var(--muted); }
+/* The "Tech stack:" label in a job list. */
 .label { font-style: italic; }
-/* A project's URL is a subtitle: its own row under the name and dates. */
-.site { flex-basis: 100%; font-size: var(--text-small); }
+
+.job > .aside, .projects > .aside { margin-block-start: var(--space-1); }
+
+.job ul, .projects .dash-list, .lore > p {
+  max-inline-size: 72ch;
+  text-wrap: pretty;
+}
 
 /* Footer: the text, an empty line, then the button. */
 .home-extra footer p {
@@ -266,15 +214,10 @@ a {
   row-gap: 1lh;
 }
 
-.next {
-  padding-block-end: var(--space-4);
-
-  &.job { margin-block-start: var(--space-5); }
-
-  /* The step marker sits on the button's centre line: padding + border + half the 1em line. */
-  &.job::before { top: calc(7px + 1px + .5em); }
-
-  & p:first-child { display: flex; }
+.projects, .lore {
+  margin-block-start: var(--space-6);
+  padding-block-start: var(--space-6);
+  border-block-start: 1px dashed var(--shadow);
 }
 
 /* Homepage extras, screen only */
@@ -339,14 +282,14 @@ a {
   & p { margin-top: var(--space-4); }
   /* Paragraphs, and the list before one, are one empty line apart. */
   & :is(p, ul) + p { margin-top: 1lh; }
+}
 
-  & .reading-list {
-    margin-block-start: var(--space-2);
-    padding-inline-start: 2ch;
-    list-style: '- ';
+.dash-list {
+  margin-block-start: var(--space-2);
+  padding-inline-start: 2ch;
+  list-style: '- ';
 
-    & li + li { margin-block-start: var(--space-1); }
-  }
+  & li + li { margin-block-start: var(--space-1); }
 }
 
 /* Experiment: type sheet of the page's building blocks, screen only */
@@ -509,16 +452,6 @@ a {
   & + span { color: var(--muted); }
 }
 
-.ts-figure {
-  padding: var(--space-3);
-  border: 1px solid var(--shadow);
-  font-size: var(--text-small);
-
-  & .stage-body { margin-top: 0; }
-  & .rail { margin-block-end: 0; }
-  & .job + .job { margin-top: var(--space-3); }
-  & .aside { font-size: inherit; }
-}
 
 .ts-foot {
   padding: var(--space-2) var(--space-3);
@@ -550,12 +483,11 @@ a {
 }
 
 @media screen and (max-width: 600px) {
-  :root { --rail: 2ch; }
   body { padding: var(--space-5) var(--space-4); }
   .paper { padding: var(--space-5) var(--space-4); }
   .identity {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "name" "city" "intro" "links";
+    grid-template-areas: "name" "city" "links";
     margin-bottom: var(--space-5);
 
     & address { margin-top: var(--space-4); }
@@ -575,8 +507,6 @@ a {
 .identity { padding-bottom: var(--space-5); border-bottom: 1px solid var(--shadow); }
 .identity .aside, .dates, .badge, .version-picker, address, .site { font-family: var(--font); }
 .identity .aside { color: var(--amber); }
-.rail { color: var(--shadow); }
-.job::before { border-color: var(--amber); }
 .badge { color: var(--amber); }
 .badge .lamp { border-color: currentColor; }
 .job li::marker { color: var(--amber); }
@@ -597,17 +527,14 @@ a { text-decoration-color: var(--amber); }
     align-items: end;
   }
   .identity .name-row .aside { align-self: end; }
-  .identity .intro { font-size: 1.15rem; color: var(--muted); }
   .job h3 { font-size: 1.2rem; letter-spacing: -.035em; }
   .job ul, .home-extra p { color: #c3cccb; }
-  .stage + .stage { border-block-start: 1px solid var(--shadow); padding-block-start: var(--space-5); }
   .version-select { appearance: auto; background: var(--paper); padding: 6px; border: 1px solid var(--shadow); }
   .version-select:hover { background-image: none; }
 }
 @media screen and (min-width: 760px) {
-  .career > .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 6px 24px; align-items: start; }
-  .career .stage-body { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
-  .career .stage-note { grid-column: 1; align-self: start; }
+  #work-experience, .projects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 6px 24px; align-items: start; }
+  #work-experience .jobs, .projects .dash-list { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
   .home-extra { padding-inline-start: 34%; }
 }
 
@@ -635,7 +562,6 @@ a { text-decoration-color: var(--amber); }
     --space-6: 24pt;
     --space-7: 36pt;
     --line: .75pt;
-    --step: 6pt;
   }
 
   body {
@@ -648,7 +574,7 @@ a { text-decoration-color: var(--amber); }
   .print-only { display: inline; }
   .identity { border-bottom: 1pt solid var(--amber); margin-bottom: 9pt; padding-bottom: 7pt; }
   .identity h1::before { display: inline-block; vertical-align: middle; width: 23pt; height: 23pt; margin: 0 6pt 0 0; }
-  .stage > h2 { color: var(--amber); }
+  #work-experience h2, .projects h2 { color: var(--amber); }
 
   /* The story and the call to action stay on screen. */
   .screen-title, .resume-actions, .skip-link, .next, .typesheet, .home-extra, .colophon { display: none; }
@@ -667,9 +593,9 @@ a { text-decoration-color: var(--amber); }
 
   /* Tighter between entries and stages, so the project URL and tech stack rows still fit the one page. */
   .job + .job { margin-top: var(--space-3); }
-  .stage + .stage { margin-top: var(--space-4); }
+  .projects { margin-block-start: var(--space-4); padding-block-start: var(--space-4); }
 
   h1, h2, h3 { break-after: avoid; }
-  .identity, .stage, .job { break-inside: avoid; }
+  .identity, .job { break-inside: avoid; }
   p, li { orphans: 2; widows: 2; }
 }
