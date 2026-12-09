@@ -1,20 +1,14 @@
-import {parallax,galaxy,probe,starRelay,gravity,globe,waveform,chip} from './forms.js';
+import {parallax,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
-  {slug:'probe', name:'Who am I?', type:'Survey probe', form:probe, color:'#a9cfff', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Turn probe','Front view'], modes:['Survey','Side view']},
+  {slug:'parallax', name:'Who am I?', type:'Parallax', form:parallax, color:'#b9d1c4', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Align clouds','Turn apart'], modes:['Offset','Aligned']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
 ];
-const networkIntro={...studies[0],slug:'star-relay',type:'Star relay',form:starRelay,color:'#ffcd86',action:['Boost signal','Normal speed'],modes:['Cruise','Fast relay']};
-const galaxyIntro={...studies[0],slug:'galaxy',type:'Spiral galaxy',form:galaxy,color:'#b9b1ff',action:['Tilt galaxy','Disc view'],modes:['Disc','Edge-on']};
-const parallaxIntro={...studies[0],slug:'parallax',type:'Parallax',form:parallax,color:'#b9d1c4',action:['Align clouds','Turn apart'],modes:['Offset','Aligned']};
-const intros=[parallaxIntro,galaxyIntro,studies[0],networkIntro];
-let intro=parallaxIntro;
 const restingAngle=.59;
 let angle=restingAngle, drag=null;
-function studyAt(index){return index===0?intro:studies[index]}
 const $ = selector => document.querySelector(selector);
 const tau = Math.PI * 2;
 let seed = 41;
@@ -49,7 +43,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   const ctx=canvas.getContext('2d');
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,w,h);
-  const study=studyAt(index);
+  const study=studies[index];
   const accent=study.color;
   for(const [a,b,size] of stars){
     ctx.fillStyle=size>.9?'#b4c6bc99':'#96ada657';
@@ -63,7 +57,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   ctx.fillStyle=haze; ctx.fillRect(-2,-2,4,4);
   const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
   const mix=progress*progress*(3-2*progress);
-  const view=study===parallaxIntro?(mini?restingAngle:angle):alternate;
+  const view=index===0?(mini?restingAngle:angle):alternate;
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
@@ -118,17 +112,9 @@ function motion(){
 function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
-  if(index===0)intro=intros.find(s=>location.hash==='#'+s.slug)??parallaxIntro;
-  const study=studyAt(index);alternate=false;
+  const study=studies[index];alternate=false;
   angle=restingAngle;drag=null;
-  $('#scene').classList.toggle('turnable',study===parallaxIntro);
-  const compare=$('#compare');
-  compare.hidden=index!==0;
-  const next=intros[(intros.indexOf(intro)+1)%intros.length];
-  compare.href='#'+next.slug;
-  compare.textContent='Try '+next.type.toLowerCase();
-  cards[0].href='#'+intro.slug;
-  draw(cards[0].querySelector('canvas'),0,0,false,true);
+  $('#scene').classList.toggle('turnable',index===0);
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
   $('#title').textContent=study.name==='Independent projects'?'Independent\nprojects':study.name;
@@ -139,7 +125,7 @@ function select(){
   controls();
 }
 function controls(){
-  const study=studyAt(index);
+  const study=studies[index];
   $('#action').textContent=study.action[Number(alternate)]+'　↗';
   $('#mode').textContent='MODE / '+study.modes[Number(alternate)].toUpperCase();
   render();
@@ -155,7 +141,7 @@ $('#action').onclick=()=>{
 };
 const scene=$('#scene');
 scene.onpointerdown=e=>{
-  if(studyAt(index)!==parallaxIntro||!e.isPrimary||e.button!==0)return;
+  if(index!==0||!e.isPrimary||e.button!==0)return;
   drag={id:e.pointerId,x:e.clientX,angle};
   scene.setPointerCapture(e.pointerId);
 };
