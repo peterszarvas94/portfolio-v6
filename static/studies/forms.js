@@ -1,5 +1,20 @@
 const tau = 2*Math.PI;
 
+export function galaxy([a,b,r,light],i,t,alternate){
+  const core=i%5===0;
+  const radius=core?.37*r**1.5:1.55*r**.84;
+  const arm=(i%3)*tau/3;
+  const dust=(Math.sin(b)+Math.cos(a))*(.19+.23*r);
+  const phase=core||i%7===0?a:arm+4.4*Math.log1p(radius*1.6)+dust;
+  const orbit=phase+t*(.065+.045/(1+radius));
+  const x=radius*Math.cos(orbit), depth=radius*Math.sin(orbit);
+  const height=Math.sin(b)*(.03+.13*Math.exp(-radius*4));
+  const y=depth*(alternate?.16:.68)+height;
+  const tint=radius<.27?(light>.6?'#fff5cd':'#ffae65'):
+    light>.83?'#eeeaff':i%3===1?'#91dcff':'#b4a1f2';
+  return [x*.96+y*.28,y*.96-x*.28,.68-radius*.54,tint];
+}
+
 export function probe([a,b,r],i,t,alternate){
   const part=i%100, v=b/tau, side=i%2?1:-1;
   let x,y,z;
