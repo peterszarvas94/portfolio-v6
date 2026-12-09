@@ -67,13 +67,20 @@ export function chip([a,b,r,light],i,t,alternate){
 }
 
 export function waveform(grain,i,t,alternate){
-  // Lay the shared particles on one plane; only the wave intensity travels.
-  const x=((i%85)/84-.5)*2.5;
+  const x=((i%85)/84-.5)*2.8;
   const z=(Math.floor(i/85)/79-.5)*2.35;
-  const phase=(x+.28*z)*(alternate?11:6)-t*1.3;
-  const crest=((1+Math.cos(phase))*.5)**3;
-  const depth=z*.93-x*.37;
-  return [x*.93+z*.37,depth*.53,depth*.85,-.55+1.6*crest,undefined,.8+.65*crest];
+  // Crossing swells raise the mesh itself. Their crests reinforce and
+  // separate as the two wave trains travel at different speeds.
+  const frequency=alternate?1.55:1;
+  const swell=Math.sin((3.8*x+1.7*z)*frequency-.86*t+.62*Math.sin(2*z-.24*t));
+  const cross=Math.sin((3.1*z-1.6*x)*frequency-.61*t);
+  const ripple=Math.cos(5.5*z+2.6*x+.72*t);
+  const height=.26*swell+.19*cross+.055*ripple;
+  const depth=.97*z-.24*x;
+  const crest=height+.5;
+  const tint=height>.18?'#a1f2ff':height>-.08?'#5ea4fb':'#776ed6';
+  return [.97*x+.24*z,.34*depth-.94*height,.94*depth+.34*height,
+    -.38+1.45*crest,tint,.8+.65*crest];
 }
 
 export function globePoint(lon,lat){
