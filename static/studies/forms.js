@@ -59,3 +59,37 @@ export function gravity([a,b,r],i,t,alternate) {
   const v=height*.91+z*.45;
   return [x*.905+v*.426,v*.905-x*.426,z*.7+r*.17];
 }
+
+// Simplified coastlines in longitude/latitude; ocean points form parallels.
+const continents=[
+  [[-168,68],[-132,71],[-106,74],[-76,82],[-60,62],[-80,50],[-56,49],[-81,25],[-98,18],[-79,9],[-91,14],[-111,22],[-126,49],[-148,61]],
+  [[-81,10],[-65,12],[-49,2],[-35,-6],[-44,-23],[-53,-35],[-70,-55],[-76,-41],[-72,-18],[-81,-5]],
+  [[-53,59],[-67,77],[-42,84],[-18,76],[-31,66]],
+  [[-17,15],[-11,31],[10,37],[33,31],[44,12],[51,11],[41,-8],[32,-30],[20,-35],[12,-18],[9,2],[-6,4]],
+  [[-10,36],[-9,44],[2,50],[8,55],[5,62],[26,71],[41,62],[62,69],[100,77],[144,71],[178,64],[160,52],[139,46],[126,39],[121,24],[107,16],[104,2],[96,18],[80,8],[70,23],[58,26],[51,16],[42,13],[33,30],[25,40],[19,37],[12,44],[4,43]],
+  [[112,-22],[128,-13],[141,-12],[153,-26],[147,-39],[132,-32],[115,-35]],
+];
+function contains(points,x,y){
+  let inside=false;
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const [ax,ay]=points[i], [bx,by]=points[j];
+    if((ay>y)!==(by>y) && x<(bx-ax)*(y-ay)/(by-ay)+ax) inside=!inside;
+  }
+  return inside;
+}
+const atlas=[];
+export function globe([a,b,r],i,t,alternate){
+  if(!atlas[i]){
+    const lon=a-Math.PI;
+    let lat=Math.asin(2*r-1);
+    const land=continents.some(poly=>contains(poly,lon*360/tau,lat*360/tau));
+    if(!land) lat=Math.round(lat*9)/9;
+    atlas[i]=[lon,Math.sin(lat),Math.cos(lat),land];
+  }
+  const [lon,height,radius,land]=atlas[i];
+  const angle=lon+t*.13+.28;
+  const x=radius*Math.sin(angle),z=radius*Math.cos(angle);
+  const y=-height*.98+z*.18;
+  const tilt=alternate?.65:-.15;
+  return [x*Math.cos(tilt)-y*Math.sin(tilt),y*Math.cos(tilt)+x*Math.sin(tilt),z*.7+(land?.25:-.68)];
+}
