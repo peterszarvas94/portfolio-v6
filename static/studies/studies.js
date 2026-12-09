@@ -61,13 +61,11 @@ function sphereSprite(color){
   return sprite;
 }
 
-const mobileLayout=matchMedia('(max-width:700px)');
 function draw(canvas,index,time,alternate,mini=false) {
   const {width:w,height:h}=canvas.getBoundingClientRect();
   if (!w || !h) return;
   const vortex=studies[index].form===horizon;
-  const renderScale=vortex && !mini && mobileLayout.matches ? .75 : 1;
-  const ratio=Math.min(devicePixelRatio,2)*renderScale;
+  const ratio=Math.min(devicePixelRatio,2);
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
   }
@@ -97,6 +95,8 @@ function draw(canvas,index,time,alternate,mini=false) {
   const formTime=study.form===globe&&!mini?time-launchTime:time;
   const rs=schwarzschildRadius(state);
   for(let i=0;i<grains.length;i++){
+    // Keep complete groups of four so the secondary lens images and chip edges survive.
+    if(i%8>=4)continue;
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
