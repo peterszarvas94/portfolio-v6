@@ -72,7 +72,7 @@ export async function createRenderer(grains,crew,studies,onFailure){
         encoder.copyBufferToBuffer(main.dots,0,origins,0,main.dots.size);
         device.queue.submit([encoder.finish()]);
       },
-      draw(canvas,{w,h,unit,index,time,state,yaw,pitch,mini,recallAt,mix,center}){
+      draw(canvas,{w,h,unit,particleSize,index,time,state,yaw,pitch,mini,recallAt,mix,center}){
         try{
           if(!contexts.has(canvas)){
             const ctx=canvas.getContext('webgpu');
@@ -81,7 +81,7 @@ export async function createRenderer(grains,crew,studies,onFailure){
             ctx.configure({device,format,alphaMode:'premultiplied'});
           }
           const stream=mini?thumbnails:main;
-          values.set([w,h,unit,mini?1:1.9,time,state,yaw,pitch]);
+          values.set([w,h,unit,particleSize,time,state,yaw,pitch]);
           integers[8]=index;
           integers[9]=Number(mini);
           values[10]=recallAt??-1;

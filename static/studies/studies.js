@@ -72,8 +72,9 @@ function draw(canvas,index,time,alternate,mini=false) {
   const state=!mini&&(vortex||study.form===waveform||study.form===chip)?actionBlend():alternate;
   const formTime=study.form===globe&&!mini?time-launchTime:time;
   const center=study.form===chip?chipCenter(yaw,tilt,state):[0,0];
+  const particleSize=mini?1:1.9*Math.max(1,zoom);
   if(gpu){
-    gpu.draw(canvas,{w,h,unit,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix,center});
+    gpu.draw(canvas,{w,h,unit,particleSize,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix,center});
     if(!mini){painted=true;if(progress===1)origin=null}
     return;
   }
@@ -86,7 +87,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     ctx.drawImage(sphereSprite('#96ada6'),a/tau*w,b/tau*h,1,1);
   }
   ctx.globalAlpha=1;
-  const diameter=(mini?1:1.9)/unit;
+  const diameter=particleSize/unit;
   ctx.translate(w/2,h/2);
   ctx.scale(unit,unit);
   const haze=ctx.createRadialGradient(0,0,.03,0,0,1.7);
