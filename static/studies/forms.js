@@ -88,7 +88,7 @@ const easeFlight=value=>{
   return u*u*(3-2*u);
 };
 
-export function globe([a,b,r,light],i,t,effect,recallAt=null){
+export function globe([a,b,r,light],i,t,launched,recallAt=null){
   if(!atlas[i]){
     const lon=a-Math.PI;
     let lat=Math.asin(2*r-1);
@@ -96,43 +96,21 @@ export function globe([a,b,r,light],i,t,effect,recallAt=null){
     if(!land) lat=Math.round(lat*9)/9;
     atlas[i]=[...globePoint(lon,lat),land?.25:-.68];
   }
-  if(!effect)return atlas[i];
+  if(!launched || i%397!==0)return atlas[i];
   const [x,y,z,shade]=atlas[i];
-  if(effect==='satellites' && i%397===0){
-    const age=Math.max(0,(recallAt??t)-1.2*r);
-    const climb=easeFlight(age/2.5);
-    const descent=recallAt===null?0:easeFlight((t-recallAt)/3.2);
-    const lift=climb*(1-descent);
-    if(!lift)return atlas[i];
-    const radius=1+(.22+.12*light)*lift;
-    let angle=age*(.19+.08*r)*climb;
-    // Take the short way home along the orbital plane, never through the globe.
-    angle=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-descent);
-    const east=Math.hypot(x,z)||1;
-    const along=Math.sin(angle)*Math.hypot(x,y,z);
-    const forward=Math.cos(angle);
-    return [radius*(x*forward+z/east*along),radius*y*forward,
-      radius*(z*forward-x/east*along),shade+(1.4-shade)*lift,
-      climb<1 || descent>0?'#ffe5b6':'#dcfffb',1+2*lift,true];
-  }
-  if(effect==='aurora' && Math.abs(2*r-1)>.72){
-    const wave=.5+.5*Math.sin(3*a+t*.65+2*light);
-    const lift=1+.22*wave*light;
-    return [x*lift,y*lift,z*lift,.45+wave,light>.64?'#b4a1f2':'#82f7bd',1.25,true];
-  }
-  if(effect==='meteors' && i%31===0){
-    // Each group forms one brief, dotted streak, then settles onto the atlas.
-    const group=Math.floor(i/31)%9, progress=(t-.18*group)/2;
-    if(progress>0 && progress<1){
-      const envelope=Math.sin(Math.PI*progress)**.55;
-      const heading=group*2.4, along=1.5*(progress-.5)-.28*light;
-      const mx=1.08*Math.cos(heading)-along*Math.sin(heading);
-      const my=.85*Math.sin(heading)+along*Math.cos(heading);
-      return [x+(mx-x)*envelope,y+(my-y)*envelope,z+(.62-z)*envelope,1,'#ffe5bd',2-light,true];
-    }
-  }
-  if(effect!=='pulse')return atlas[i];
-  // A crest travels through the existing dots once per revolution in longitude.
-  const pulse=((1+Math.cos(a-Math.PI-t*.7))*.5)**14;
-  return [x,y,z,shade+1.65*pulse,undefined,1+.9*pulse];
+  const age=Math.max(0,(recallAt??t)-1.2*r);
+  const climb=easeFlight(age/2.5);
+  const descent=recallAt===null?0:easeFlight((t-recallAt)/3.2);
+  const lift=climb*(1-descent);
+  if(!lift)return atlas[i];
+  const radius=1+(.22+.12*light)*lift;
+  let angle=age*(.19+.08*r)*climb;
+  // Take the short way home along the orbital plane, never through the globe.
+  angle=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-descent);
+  const east=Math.hypot(x,z)||1;
+  const along=Math.sin(angle)*Math.hypot(x,y,z);
+  const forward=Math.cos(angle);
+  return [radius*(x*forward+z/east*along),radius*y*forward,
+    radius*(z*forward-x/east*along),shade+(1.4-shade)*lift,
+    climb<1 || descent>0?'#ffe5b6':'#dcfffb',1+2*lift,true];
 }

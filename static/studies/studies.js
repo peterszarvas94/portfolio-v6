@@ -4,7 +4,7 @@ import {imageRadius} from './schwarzschild.js';
 const studies = [
   {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen gravity','Restore gravity'], modes:['Normal gravity','Stronger gravity']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
-  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Start pulse','Stop pulse'], modes:['Atlas','Pulse']},
+  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
   {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble chip','Separate layers'], modes:['Exploded','Assembled']}
 ];
@@ -22,7 +22,7 @@ const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
 let gravityFrom=0, gravityStart=0;
-let effect='',effectStart=0;
+let launchTime=0;
 let recallAt=null;
 
 function gravityStrength(){
@@ -71,8 +71,8 @@ function draw(canvas,index,time,alternate,mini=false) {
   const yaw=mini?0:angle;
   const tilt=mini?(vortex?-.12:0):pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const state=study.form===globe&&!mini?effect:vortex&&!mini?gravityStrength():alternate;
-  const formTime=study.form===globe&&!mini?time-effectStart:time;
+  const state=vortex&&!mini?gravityStrength():alternate;
+  const formTime=study.form===globe&&!mini?time-launchTime:time;
   const rs=schwarzschildRadius(state);
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
@@ -137,9 +137,8 @@ function animate(now){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
-      if(effect==='meteors' && time-effectStart>=3.8){effect='';controls()}
-      if(recallAt!==null && time-effectStart-recallAt>=3.2){
-        effect='';recallAt=null;controls();
+      if(recallAt!==null && time-launchTime-recallAt>=3.2){
+        alternate=false;recallAt=null;controls();
       }
       if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
     }
@@ -149,7 +148,7 @@ function animate(now){
 }
 function motion(){
   cancelAnimationFrame(frame);last=0;
-  if(paused && recallAt!==null){effect='';recallAt=null;controls()}
+  if(paused && recallAt!==null){alternate=false;recallAt=null;controls()}
   if(paused){origin=null;gravityFrom=Number(alternate);render()}
   $('#motion').textContent=paused?'▷ Play motion':'Ⅱ Pause motion';
   if(!paused&&!document.hidden)frame=requestAnimationFrame(animate);
@@ -158,7 +157,6 @@ function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
-  effect='';
   recallAt=null;
   gravityFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
@@ -175,39 +173,24 @@ function controls(){
   const study=studies[index];
   $('#action').textContent=study.action[Number(alternate)]+'　↗';
   $('#mode').textContent='MODE / '+study.modes[Number(alternate)].toUpperCase();
-  $('#action').hidden=study.form===globe;
-  $('#effects').hidden=study.form!==globe;
-  if(study.form===globe){
-    for(const button of $('#effects').children)button.setAttribute('aria-pressed',String(effect===button.dataset.effect));
-    const flight=$('[data-effect="satellites"]');
-    flight.textContent=effect!=='satellites'?'Launch':recallAt===null?'Recall':'Landing';
-    flight.disabled=recallAt!==null;
-    $('#mode').textContent='MODE / '+(effect||'atlas').toUpperCase();
-  }
+  $('#action').disabled=recallAt!==null;
+  if(recallAt!==null)$('#mode').textContent='MODE / LANDING';
   render();
 }
 function beginMorph(){
   origin=painted&&!paused?positions.slice():null;
   morphStart=time;
 }
-$('#effects').onclick=e=>{
-  const choice=e.target.dataset.effect;
-  if(!choice)return;
-  if(choice==='satellites' && effect===choice && !paused){
-    recallAt=time-effectStart;
-    controls();return;
-  }
-  recallAt=null;
-  beginMorph();
-  effect=choice===effect?'':choice;
-  effectStart=time-(paused?(choice==='satellites'?4:1.5):0);
-  controls();
-};
 $('#action').onclick=()=>{
   if(studies[index].form===horizon){
     gravityFrom=gravityStrength();
     gravityStart=time;
-  }else if(studies[index].form!==globe)beginMorph();
+  }else if(studies[index].form===globe){
+    if(alternate && !paused){
+      recallAt=time-launchTime;controls();return;
+    }
+    launchTime=time-(paused?4:0);
+  }else beginMorph();
   alternate=!alternate;
   if(paused)gravityFrom=Number(alternate);
   controls();
