@@ -1,5 +1,5 @@
 const tau = 2*Math.PI;
-export const schwarzschildRadius=strong=>.14*(strong?1.2:1);
+export const schwarzschildRadius=strength=>.14*(1+.2*strength);
 
 export function horizon([a,b,r,light],i,t,strong){
   const rs=schwarzschildRadius(strong);
