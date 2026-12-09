@@ -83,7 +83,7 @@ export function globePoint(lon,lat){
   return [x*Math.cos(tilt)-y*Math.sin(tilt),y*Math.cos(tilt)+x*Math.sin(tilt),z*.98+height*.18];
 }
 
-export function globe([a,b,r],i,t,pulsing){
+export function globe([a,b,r,light],i,t,effect){
   if(!atlas[i]){
     const lon=a-Math.PI;
     let lat=Math.asin(2*r-1);
@@ -91,8 +91,30 @@ export function globe([a,b,r],i,t,pulsing){
     if(!land) lat=Math.round(lat*9)/9;
     atlas[i]=[...globePoint(lon,lat),land?.25:-.68];
   }
-  if(!pulsing)return atlas[i];
+  if(!effect)return atlas[i];
   const [x,y,z,shade]=atlas[i];
+  if(effect==='satellites' && i%397===0){
+    const angle=t*(.22+.1*r),radius=1.19+.13*light;
+    const u=x*Math.cos(angle)+z*Math.sin(angle),v=z*Math.cos(angle)-x*Math.sin(angle);
+    return [radius*u,radius*y,radius*v,1,'#e1fff9',2.8,true];
+  }
+  if(effect==='aurora' && Math.abs(2*r-1)>.72){
+    const wave=.5+.5*Math.sin(3*a+t*.65+2*light);
+    const lift=1+.22*wave*light;
+    return [x*lift,y*lift,z*lift,.45+wave,light>.64?'#b4a1f2':'#82f7bd',1.25,true];
+  }
+  if(effect==='meteors' && i%31===0){
+    // Each group forms one brief, dotted streak, then settles onto the atlas.
+    const group=Math.floor(i/31)%9, progress=(t-.18*group)/2;
+    if(progress>0 && progress<1){
+      const envelope=Math.sin(Math.PI*progress)**.55;
+      const heading=group*2.4, along=1.5*(progress-.5)-.28*light;
+      const mx=1.08*Math.cos(heading)-along*Math.sin(heading);
+      const my=.85*Math.sin(heading)+along*Math.cos(heading);
+      return [x+(mx-x)*envelope,y+(my-y)*envelope,z+(.62-z)*envelope,1,'#ffe5bd',2-light,true];
+    }
+  }
+  if(effect!=='pulse')return atlas[i];
   // A crest travels through the existing dots once per revolution in longitude.
   const pulse=((1+Math.cos(a-Math.PI-t*.7))*.5)**14;
   return [x,y,z,shade+1.65*pulse,undefined,1+.9*pulse];

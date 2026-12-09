@@ -22,6 +22,7 @@ const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
 let origin=null, morphStart=0, painted=false;
 let gravityFrom=0, gravityStart=0;
+let effect='',effectStart=0;
 
 function gravityStrength(){
   const target=Number(alternate);
@@ -69,13 +70,14 @@ function draw(canvas,index,time,alternate,mini=false) {
   const yaw=mini?0:angle;
   const tilt=mini?(vortex?-.12:0):pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const state=vortex&&!mini?gravityStrength():alternate;
+  const state=study.form===globe&&!mini?effect:vortex&&!mini?gravityStrength():alternate;
+  const formTime=study.form===globe&&!mini?time-effectStart:time;
   const rs=schwarzschildRadius(state);
   for(let i=0;i<grains.length;i++){
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
-    const [px,py,pz,shade,tint,sizeScale=1]=study.form(secondary?grains[i-1]:grain,i,time,state);
+    const [px,py,pz,shade,tint,sizeScale=1,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state);
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
@@ -101,6 +103,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(!mini){
       positions[offset]=x;positions[offset+1]=y;positions[offset+2]=z;
     }
+    if(airborne && mix===1 && cameraDepth<0 && x*x+y*y<1)continue;
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
     const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1)*sizeScale;
@@ -133,6 +136,7 @@ function animate(now){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
+      if(effect==='meteors' && time-effectStart>=3.8){effect='';controls()}
       if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
     }
     last=now;render();
@@ -149,6 +153,7 @@ function select(){
   beginMorph();
   index=Math.max(0,studies.findIndex(s=>location.hash==='#'+s.slug));
   const study=studies[index];alternate=false;
+  effect='';
   gravityFrom=0;
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
@@ -164,12 +169,26 @@ function controls(){
   const study=studies[index];
   $('#action').textContent=study.action[Number(alternate)]+'　↗';
   $('#mode').textContent='MODE / '+study.modes[Number(alternate)].toUpperCase();
+  $('#action').hidden=study.form===globe;
+  $('#effects').hidden=study.form!==globe;
+  if(study.form===globe){
+    for(const button of $('#effects').children)button.setAttribute('aria-pressed',String(effect===button.dataset.effect));
+    $('#mode').textContent='MODE / '+(effect||'atlas').toUpperCase();
+  }
   render();
 }
 function beginMorph(){
   origin=painted&&!paused?positions.slice():null;
   morphStart=time;
 }
+$('#effects').onclick=e=>{
+  const choice=e.target.dataset.effect;
+  if(!choice)return;
+  beginMorph();
+  effect=choice===effect?'':choice;
+  effectStart=time-(paused?1.5:0);
+  controls();
+};
 $('#action').onclick=()=>{
   if(studies[index].form===horizon){
     gravityFrom=gravityStrength();
