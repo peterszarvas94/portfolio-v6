@@ -17,7 +17,8 @@ function random() {
   return seed / 4294967296;
 }
 const grains = Array.from({length:6800}, () => [random()*tau,random()*tau,random(),random()]);
-prepareSatellites(grains);
+const crew=prepareSatellites(grains);
+let gpu=null;
 const stars = grains.slice(0,200);
 const number = i => String(i+1).padStart(2,'0');
 const positions=new Float32Array(grains.length*3);
@@ -69,30 +70,35 @@ function draw(canvas,index,time,alternate,mini=false) {
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
     canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
   }
+  const study=studies[index];
+  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
+  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
+  const mix=progress*progress*(3-2*progress);
+  const yaw=mini?0:angle;
+  const tilt=mini?(vortex?-.12:0):pitch;
+  const state=vortex&&!mini?gravityStrength():alternate;
+  const formTime=study.form===globe&&!mini?time-launchTime:time;
+  if(gpu){
+    gpu.draw(canvas,{w,h,unit,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix});
+    if(!mini){painted=true;if(progress===1)origin=null}
+    return;
+  }
   const ctx=canvas.getContext('2d');
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,w,h);
-  const study=studies[index];
   const accent=study.color;
   for(const [a,b,size] of stars){
     ctx.globalAlpha=size>.9?.6:.32;
     ctx.drawImage(sphereSprite('#96ada6'),a/tau*w,b/tau*h,1,1);
   }
   ctx.globalAlpha=1;
-  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
   const diameter=(mini?1:1.9)/unit;
   ctx.translate(w*.51,h*.51);
   ctx.scale(unit,unit);
   const haze=ctx.createRadialGradient(0,0,.03,0,0,1.7);
   haze.addColorStop(0,accent+'18'); haze.addColorStop(1,accent+'00');
   ctx.fillStyle=haze; ctx.fillRect(-2,-2,4,4);
-  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/.8);
-  const mix=progress*progress*(3-2*progress);
-  const yaw=mini?0:angle;
-  const tilt=mini?(vortex?-.12:0):pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const state=vortex&&!mini?gravityStrength():alternate;
-  const formTime=study.form===globe&&!mini?time-launchTime:time;
   const rs=schwarzschildRadius(state);
   for(let i=0;i<grains.length;i++){
     // Keep complete groups of four so the secondary lens images and chip edges survive.
@@ -156,7 +162,7 @@ const cards=studies.map((study,i)=>{
 });
 function render(){draw($('#scene'),index,time,alternate)}
 function animate(now){
-  if(now-last>=33){
+  if(gpu || now-last>=33){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
@@ -211,8 +217,18 @@ function controls(){
   render();
 }
 function beginMorph(){
-  origin=painted&&!paused?positions.slice():null;
+  origin=null;
+  if(painted&&!paused){
+    if(gpu){gpu.snapshot();origin=true}
+    else origin=positions.slice();
+  }
   morphStart=time;
+}
+if(navigator.gpu){
+  try{
+    const {createRenderer}=await import('./gpu.js');
+    gpu=await createRenderer(grains,crew,studies,fallback);
+  }catch(error){console.warn('WebGPU initialization failed:',error);}
 }
 $('#action').onclick=()=>{
   if(studies[index].form===horizon){
@@ -228,7 +244,7 @@ $('#action').onclick=()=>{
   if(paused)gravityFrom=Number(alternate);
   controls();
 };
-const scene=$('#scene');
+const scene=$('.field');
 scene.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pitch};
@@ -257,5 +273,15 @@ for(const link of [...cards,$('.brand')]){
 }
 addEventListener('popstate',select);
 document.addEventListener('visibilitychange',motion);
-new ResizeObserver(()=>{render();cards.forEach((card,i)=>draw(card.querySelector('canvas'),i,0,false,true))}).observe(document.body);
+function redraw(){
+  render();
+  cards.forEach((card,i)=>draw(card.querySelector('canvas'),i,0,false,true));
+}
+function fallback(reason){
+  console.warn('Using Canvas 2D:',reason);
+  gpu=null;origin=null;painted=false;
+  for(const canvas of document.querySelectorAll('canvas'))canvas.replaceWith(canvas.cloneNode(false));
+  redraw();
+}
+new ResizeObserver(redraw).observe(document.body);
 select();motion();

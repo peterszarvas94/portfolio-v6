@@ -115,6 +115,7 @@ export function prepareSatellites(grains){
       crew[i]={site,corner,delay:grains[site][2],brightness:grains[site][3]};
     });
   }
+  return crew;
 }
 
 export function globe([a,b,r],i,t,launched,recallAt=null){
