@@ -78,6 +78,16 @@ function contains(points,x,y){
   return inside;
 }
 const atlas=[];
+export function waveform([a,b,r],i,t,alternate){
+  const x=(a/tau-.5)*3.1;
+  const strand=(Math.floor(r*33)-16)/16;
+  const phase=x*(alternate?6.6:4.7)-t*1.35+strand*.75;
+  const envelope=Math.exp(-.65*x*x);
+  const y=Math.sin(phase)*envelope*(.69+.14*strand)+strand*.15;
+  const pulse=Math.cos(x*3-t*2)**8;
+  return [x,y-x*.10+.009*Math.sin(b),strand*.4+pulse*.45];
+}
+
 export function globe([a,b,r],i,t,alternate){
   if(!atlas[i]){
     const lon=a-Math.PI;
