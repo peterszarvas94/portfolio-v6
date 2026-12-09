@@ -103,23 +103,28 @@ export function prepareSatellites(grains){
   }
 }
 
-export function globe([a,b,r],i,t,launched,recallAt=null){
+const frostEdge=[];
+export function globe([a,b,r,light],i,t,launched,recallAt=null,iceCover=0){
   if(!atlas[i]){
     const lon=a-Math.PI;
     let lat=Math.asin(2*r-1);
     const land=continents.some(poly=>contains(poly,lon*360/tau,lat*360/tau));
     if(!land) lat=Math.round(lat*9)/9;
     atlas[i]=[...globePoint(lon,lat),land?.25:-.68];
+    frostEdge[i]=(1-Math.abs(2*r-1))*(1+.11*Math.sin(5*lon)+.055*Math.cos(11*lon+lat*8));
   }
-  if(!launched || !crew[i])return atlas[i];
+  const [homeX,homeY,homeZ,shade]=atlas[i];
+  const frost=iceCover?easeFlight((.84*iceCover-frostEdge[i])/.09):0;
+  const surface=frost?[homeX,homeY,homeZ,shade+.65*frost,
+    frost<.4?'#87cddd':light>.42?'#e7f8ff':'#a7d5f3',1+.65*frost]:atlas[i];
+  if(!launched || !crew[i])return surface;
   const {site,corner,delay,brightness}=crew[i];
   const [x,y,z]=atlas[site];
-  const [homeX,homeY,homeZ,shade]=atlas[i];
   const age=Math.max(0,(recallAt??t)-1.2*delay);
   const climb=easeFlight(age/2.5);
   const descent=recallAt===null?0:easeFlight((t-recallAt)/3.2);
   const lift=climb*(1-descent);
-  if(!lift)return atlas[i];
+  if(!lift)return surface;
   const radius=1+(.22+.12*brightness)*lift;
   let angle=age*(.19+.08*delay)*climb;
   // Take the short way home along the orbital plane, never through the globe.
