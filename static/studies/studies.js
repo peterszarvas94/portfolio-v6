@@ -2,11 +2,11 @@ import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,waveform,chi
 import {imageRadius} from './schwarzschild.js';
 
 const studies = [
-  {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
-  {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
+  {slug:'event-horizon', name:'About me', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
+  {slug:'gravity', name:'Projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Loosen','Gather'], modes:['Gathered','Loose']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Launch','Recall'], modes:['Atlas','Satellites']},
   {slug:'echo', name:'Experience', type:'Wave field', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Harmonize','Release'], modes:['Free waves','Harmonic']},
-  {slug:'chip', name:'The Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
+  {slug:'chip', name:'Lab', type:'Exploded chip', form:chip, color:'#b6e89a', description:'My homelab is where I try things: Linux, self-hosting, and running language models locally.', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
 ];
 let angle=0, pitch=0, drag=null;
 const $ = selector => document.querySelector(selector);
@@ -183,7 +183,7 @@ function select(){
   angle=0;pitch=study.form===horizon?-.12:0;drag=null;
   document.documentElement.style.setProperty('--accent',study.color);
   $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
-  $('#title').textContent=study.name==='Independent projects'?'Independent\nprojects':study.name;
+  $('#title').textContent=study.name;
   $('#description').textContent=study.description;
   $('#figure').textContent=number(index);
   $('#system').textContent=study.slug.toUpperCase();
