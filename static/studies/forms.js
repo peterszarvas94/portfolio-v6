@@ -78,6 +78,27 @@ function contains(points,x,y){
   return inside;
 }
 const atlas=[];
+export function chip([a,b,r,light],i,t,alternate){
+  const layer=i%3, edge=i%4;
+  const width=[1,.72,.52][layer];
+  let x=(r*2-1)*width, z=(a/tau*2-1)*width;
+  if(i%7<3){
+    if(edge<2)x=(edge===0?-1:1)*width;
+    else z=(edge===2?-1:1)*width;
+  }else if(layer!==2){
+    // Parallel traces bend outward and end in staggered pads.
+    z=Math.round(z*12)/12+Math.max(0,Math.abs(x)-.35)*Math.sign(z)*.32;
+    if(edge<2)[x,z]=[z,x];
+  }else{
+    x=Math.round(x*35)/35;
+    z=Math.round(z*35)/35;
+  }
+  const spacing=(alternate?.16:.53)+.07*Math.sin(t*.8);
+  const yaw=.68+.12*Math.sin(t*.45);
+  const depth=z*Math.cos(yaw)-x*Math.sin(yaw);
+  return [x*Math.cos(yaw)+z*Math.sin(yaw),depth*.47+(.85-layer)*spacing+.024*(b/tau),light*.48+depth*.33];
+}
+
 export function waveform([a,b,r],i,t,alternate){
   const x=(a/tau-.5)*3.1;
   const strand=(Math.floor(r*33)-16)/16;
