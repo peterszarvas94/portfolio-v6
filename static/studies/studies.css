@@ -77,3 +77,18 @@ footer span{white-space:nowrap}
   .card-caption{justify-content:center;padding:6px 0;font-size:12px}
   footer{gap:15px}
 }
+
+.coordinates button{height:28px;padding-block:0}
+.coordinates :is(#motion,#expand){flex:0 0 28px;display:grid;place-items:center;padding:0}
+.coordinates svg{fill:none;stroke:currentColor;pointer-events:none}
+#motion svg{width:20px;height:20px;stroke-width:2}
+#expand{border:0;background:transparent;color:#929d99}
+#expand svg{width:28px;height:28px;stroke-width:1.35}
+#expand:is(:hover,:focus-visible){color:var(--accent)}
+#motion:not(.paused) .play,#motion.paused .pause,.stage:not([data-full]) .exit,.stage[data-full] .enter{display:none}
+.stage[data-full]{position:fixed;inset:0;z-index:10;min-height:0;display:flex;flex-direction:column;align-items:stretch}
+.stage[data-full] .coordinates{position:static;padding:14px 18px;z-index:1}
+.stage[data-full] .field{position:relative;inset:auto;flex:1;min-height:0;height:auto;mask-image:none}
+.stage[data-full] :is(article,.status){display:none}
+body:has(.stage[data-full]){overflow:hidden}
+@media(max-width:700px){.coordinates .figure-caption{display:none}}

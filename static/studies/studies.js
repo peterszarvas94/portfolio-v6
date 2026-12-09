@@ -1,6 +1,7 @@
 import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,waveform,chip} from './forms.js';
 import {palette,flight} from './scene-settings.js';
 import {imageRadius} from './schwarzschild.js';
+import {setupFullscreen} from './fullscreen.js';
 
 const studies = [
   {slug:'event-horizon', name:'About me', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
@@ -64,7 +65,7 @@ function sphereSprite(color){
 }
 
 function draw(canvas,index,time,alternate,mini=false) {
-  const {width:w,height:h}=canvas.getBoundingClientRect();
+  const w=canvas.clientWidth,h=canvas.clientHeight;
   if (!w || !h) return;
   const vortex=studies[index].form===horizon;
   const ratio=devicePixelRatio;
@@ -181,7 +182,10 @@ function motion(){
   cancelAnimationFrame(frame);last=0;
   if(paused && recallAt!==null){alternate=false;recallAt=null;controls()}
   if(paused){origin=null;blendFrom=Number(alternate);render()}
-  $('#motion').textContent=paused?'Play':'Pause';
+  const motionButton=$('#motion');
+  motionButton.title=paused?'Play':'Pause';
+  motionButton.setAttribute('aria-label',motionButton.title);
+  motionButton.classList.toggle('paused',paused);
   if(!paused&&!document.hidden)frame=requestAnimationFrame(animate);
 }
 function select(){
@@ -275,7 +279,11 @@ for(const link of [...cards,$('.brand')]){
     scrollToTop();
   });
 }
-addEventListener('popstate',()=>{select();scrollToTop()});
+addEventListener('popstate',()=>{
+  const url=new URL(location.href);
+  if(url.hash || (url.searchParams.get('page') || '')!==pageNames[studies[index].slug])select();
+  scrollToTop();
+});
 addEventListener('pageshow',event=>{if(event.persisted)scrollToTop()});
 document.addEventListener('visibilitychange',motion);
 function redraw(){
@@ -289,4 +297,6 @@ function fallback(reason){
   redraw();
 }
 new ResizeObserver(redraw).observe(document.body);
+new ResizeObserver(render).observe($('.field'));
+setupFullscreen($('.stage'));
 select();motion();scrollToTop();
