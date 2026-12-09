@@ -1,7 +1,7 @@
 import {horizon,gravity,globe,waveform,chip} from './forms.js';
 
 const studies = [
-  {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#ffc481', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Flare up','Cool down'], modes:['Accreting','Flaring']},
+  {slug:'event-horizon', name:'Who am I?', type:'Accretion vortex', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Warm disc','Cool disc'], modes:['Quiet','Warm']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
@@ -107,11 +107,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     }
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
     ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
-    const size=(.005+.009*light)*(mini?1.8:1);
-    if(vortex){
-      ctx.globalAlpha=opacity*.09;
-      ctx.fillRect(x-size*2,y-size*2,size*5,size*5);
-    }
+    const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1);
     ctx.globalAlpha=opacity;
     ctx.fillRect(x,y,size,size);
   }
@@ -141,7 +137,7 @@ function animate(now){
     if(last){
       const elapsed=Math.min(now-last,100)/1000;
       time+=elapsed;
-      if(!drag)angle=(angle+elapsed*.15)%tau;
+      if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
     }
     last=now;render();
   }
