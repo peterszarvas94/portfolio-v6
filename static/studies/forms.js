@@ -16,11 +16,12 @@ export function horizon([a,b,r,light],i,t,strong){
   return [orbit*Math.cos(phase),height,orbit*Math.sin(phase),heat*.55+light*.12,tint];
 }
 
-export function gravity([a,b,r],i,t,alternate) {
-  const radius=1+.22*Math.cos(3*a+t*.28)+(.23+.09*Math.sin(2*a))*Math.cos(b);
+export function gravity([a,b,r,light],i,t,loose) {
+  const drift=loose?.22*r*(.8+.2*Math.sin(t*.24+light*tau)):0;
+  const radius=1+.22*Math.cos(3*a+t*.28)+(.23+.09*Math.sin(2*a)+drift)*Math.cos(b);
   const orbit=a;
   const x=radius*Math.cos(orbit), z=radius*Math.sin(orbit);
-  const height=.48*Math.sin(2*a+t*.3)+(alternate?.46:.27)*Math.sin(b);
+  const height=.48*Math.sin(2*a+t*.3)+(.27+drift)*Math.sin(b);
   const v=height*.91+z*.45;
   return [x*.905+v*.426,v*.905-x*.426,z*.91-height*.45,r*.17];
 }
