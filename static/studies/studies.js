@@ -2,7 +2,7 @@ import {horizon,schwarzschildRadius,gravity,globe,waveform,chip} from './forms.j
 import {imageRadius} from './schwarzschild.js';
 
 const studies = [
-  {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen lens','Restore lens'], modes:['Weak lens','Strong lens']},
+  {slug:'event-horizon', name:'Who am I?', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', description:'I like computers. I build web applications and tinker with the machines that run them.', action:['Strengthen gravity','Restore gravity'], modes:['Normal gravity','Stronger gravity']},
   {slug:'gravity', name:'Independent projects', type:'Gravity well', form:gravity, color:'#ffa463', description:'From Bandcash to a wedding invitation. Web apps and sites I build end to end.', action:['Invert field','Restore field'], modes:['Attraction','Repulsion']},
   {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:'#66e1d8', description:'Templucide, Vanilia, Tint. Small tools built to be used in other people’s projects.', action:['Tilt globe','Level globe'], modes:['Equatorial','Polar']},
   {slug:'echo', name:'Experience', type:'Oscilloscope', form:waveform, color:'#c29bff', description:'From Windows Server and Azure at IBM / Kyndryl to full-stack development at Eviden / Atos.', action:['Retune signal','Reset signal'], modes:['Band 01','Band 02']},
@@ -61,7 +61,7 @@ function draw(canvas,index,time,alternate,mini=false) {
   const yaw=mini?0:angle;
   const tilt=mini?(vortex?-.12:0):pitch;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const rs=schwarzschildRadius*(alternate?1.36:1);
+  const rs=schwarzschildRadius(alternate);
   if(vortex){
     // Rays from the background sky below the critical impact parameter are
     // captured. Near-side gas is drawn afterwards and can cross the shadow.
