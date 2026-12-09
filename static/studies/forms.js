@@ -101,6 +101,8 @@ const easeFlight=value=>{
 };
 
 const crew=[];
+const satelliteWhite='#effffb';
+export const recallDuration=1.6;
 
 export function prepareSatellites(grains){
   grains.forEach((grain,i)=>globe(grain,i,0,false));
@@ -121,15 +123,15 @@ export function globe([a,b,r],i,t,launched,recallAt=null){
     let lat=Math.asin(2*r-1);
     const land=continents.some(poly=>contains(poly,lon*360/tau,lat*360/tau));
     if(!land) lat=Math.round(lat*9)/9;
-    atlas[i]=[...globePoint(lon,lat),land?.25:-.68];
+    atlas[i]=[...globePoint(lon,lat),land?.25:-.68,land?satelliteWhite:'#66e1d8'];
   }
   if(!launched || !crew[i])return atlas[i];
   const {site,corner,delay,brightness}=crew[i];
   const [x,y,z]=atlas[site];
   const [homeX,homeY,homeZ,shade]=atlas[i];
-  const age=Math.max(0,(recallAt??t)-1.2*delay);
-  const climb=easeFlight(age/2.5);
-  const descent=recallAt===null?0:easeFlight((t-recallAt)/3.2);
+  const age=Math.max(0,(recallAt??t)-.6*delay);
+  const climb=easeFlight(age/1.25);
+  const descent=recallAt===null?0:easeFlight((t-recallAt)/recallDuration);
   const lift=climb*(1-descent);
   if(!lift)return atlas[i];
   const radius=1+(.22+.12*brightness)*lift;
@@ -147,5 +149,5 @@ export function globe([a,b,r],i,t,launched,recallAt=null){
   return [radius*(x*forward+z/east*along)+(homeX-x)*(1-lift)+side,
     radius*y*forward+(homeY-y)*(1-lift)+dy*.91-depth*.41,
     radius*(z*forward-x/east*along)+(homeZ-z)*(1-lift)+depth*.91+dy*.41,
-    shade+(1.4-shade)*lift,climb<1 || descent>0?'#ffe5b6':'#dcfffb',true];
+    shade+(1.4-shade)*lift,climb<1 || descent>0?'#baf2ed':satelliteWhite,true];
 }
