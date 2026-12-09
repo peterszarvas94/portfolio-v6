@@ -30,22 +30,22 @@
  *   small    – secondary text: nav, contacts, dates, notes, descriptions. Muted text is always small.
  */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --ink: #111;
-  --muted: #5c5c5c;
-  --paper: #fff;
-  --canvas: #e8e7e3;
-  --shadow: #b8b7b2;
+  --ink: #eeefea;
+  --muted: #aab5b4;
+  --paper: #11181a;
+  --canvas: #101416;
+  --shadow: #343c3e;
 
   /* Signal colours: actions and state only, never body text. */
-  --amber: #ffb700;
-  --green: #00794c;
-  --red: #e0242b;
+  --amber: #e59c70;
+  --green: var(--amber);
+  --red: var(--amber);
 
   --font: 'OpenMono', ui-monospace, 'Courier New', monospace;
-  --text-title: 1.5rem;
-  --text-heading: 1.25rem;
+  --text-title: clamp(2.7rem, 6vw, 5rem);
+  --text-heading: clamp(1.45rem, 2.4vw, 2.1rem);
   --text-body: 1rem;
   --text-small: .8125rem;
   --leading: 1.5;
@@ -64,11 +64,11 @@
   --line: 1.5px;
   --step: 9px;
   --rail: 3ch;
-  --measure: 46rem;
+  --measure: 68rem;
 
-  font-family: var(--font);
+  font-family: Arial, Helvetica, sans-serif;
   font-size: var(--text-body);
-  font-size-adjust: from-font;
+
   font-weight: var(--regular);
   line-height: var(--leading);
   color: var(--ink);
@@ -86,7 +86,7 @@ body {
 }
 
 h1 { font-size: var(--text-title); line-height: var(--leading-tight); font-weight: var(--bold); }
-h2 { font-size: var(--text-heading); font-weight: var(--bold); letter-spacing: -.01em; }
+h2 { font-size: var(--text-heading); font-weight: var(--bold); letter-spacing: -.045em; }
 h3 { font-size: var(--text-body); font-weight: var(--bold); }
 
 a {
@@ -95,8 +95,8 @@ a {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 
-  &:hover { color: var(--paper); background: var(--ink); text-decoration: none; }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
+  &:hover { color: var(--amber); text-decoration-color: currentColor; }
+  &:focus-visible { outline: 2px solid var(--amber); outline-offset: 5px; }
 }
 
 /* Shown only when printed: on screen the reader is already on the site. */
@@ -129,7 +129,7 @@ a {
   gap: var(--space-3);
 }
 
-/* Buttons: square, inked border, hard offset shadow; pressing sinks into the shadow. */
+/* Outlined controls and the copper primary action. */
 .btn {
   /* A 1em line box centres OpenMono caps in every browser; height = 1em + 2 × (pad + 1px border). */
   --btn-pad: 7px;
@@ -142,17 +142,16 @@ a {
   line-height: 1;
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--shadow);
+  border: 1px solid var(--shadow);
   text-decoration: none;
   cursor: pointer;
 
   &:hover { color: var(--paper); background: var(--ink); }
-  &:active { translate: 2px 2px; box-shadow: none; }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  &:active { border-color: var(--amber); }
+  &:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 }
 
-.btn-amber { background: var(--amber); }
+.btn-amber { color: var(--paper); background: var(--amber); }
 .btn-green { color: var(--paper); background: var(--green); }
 
 /* Status lamp: hollow when off, lit red when on. */
@@ -177,7 +176,7 @@ a {
   font-weight: var(--regular);
   line-height: var(--leading);
   vertical-align: .1em;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--shadow);
 
   & .lamp { border-color: var(--ink); background: var(--red); }
 }
@@ -188,9 +187,8 @@ a {
   max-width: var(--measure);
   margin: auto;
   padding: var(--space-7);
-  border: 1px solid var(--ink);
+  border: 1px solid var(--shadow);
   background: var(--paper);
-  box-shadow: 4px 4px 0 var(--shadow);
 }
 
 .identity {
@@ -323,7 +321,7 @@ a {
 .home-extra {
   margin-top: var(--space-6);
   padding-top: var(--space-6);
-  border-top: 1px dashed var(--muted);
+  border-top: 1px solid var(--shadow);
 
   & section + section { margin-top: var(--space-6); }
   /* One empty line after the story, as between its paragraphs. */
@@ -372,7 +370,7 @@ a {
     background-color: var(--ink);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath fill='%23fff' d='M0 0h8L4 5z'/%3E%3C/svg%3E");
   }
-  &:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  &:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
   & option { color: var(--ink); background: var(--paper); }
 }
 
@@ -401,9 +399,8 @@ a {
   scroll-margin-top: var(--space-4);
   max-width: var(--measure);
   margin: var(--space-6) auto 0;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--shadow);
   background: var(--paper);
-  box-shadow: 4px 4px 0 var(--shadow);
   font-size: var(--text-small);
   line-height: var(--leading-tight);
 
@@ -456,7 +453,7 @@ a {
  */
 .ts-spec, .ts-table, .ts-swatches, .ts-scale {
   --row: 26px;
-  --rule: #d6d5d0;
+  --rule: var(--shadow);
 
   margin-inline: calc(-1 * var(--space-3));
   margin-bottom: 0;
@@ -540,7 +537,7 @@ a {
   box-sizing: border-box;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--shadow);
   background: var(--swatch);
 }
 
@@ -554,7 +551,7 @@ a {
 
 .ts-figure {
   padding: var(--space-3);
-  border: 1px dashed var(--muted);
+  border: 1px solid var(--shadow);
   font-size: var(--text-small);
 
   & .stage-body { margin-top: 0; }
@@ -606,12 +603,61 @@ a {
 }
 
 /* Print: zero page margin leaves no room for browser headers/footers; .paper carries the spacing. */
+.identity h1 { line-height: 1; letter-spacing: -.065em; }
+.identity h1::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 42px;
+  margin-bottom: .2em;
+  background: url('/static/studies/marks/afterglow-copperline.svg') center / contain no-repeat;
+}
+.identity { padding-bottom: var(--space-5); border-bottom: 1px solid var(--shadow); }
+.identity .aside, .dates, .btn, .badge, .version-picker, address, .site { font-family: var(--font); }
+.identity .aside { color: var(--amber); }
+.rail { color: var(--shadow); }
+.job::before { border-color: var(--amber); }
+.badge { color: var(--amber); }
+.badge .lamp { border-color: currentColor; }
+.job li::marker { color: var(--amber); }
+a { text-decoration-color: var(--amber); }
+::selection { color: var(--canvas); background: var(--amber); }
+
+@media screen {
+  .resume-actions { width: 100%; gap: 8px; }
+  .resume-actions a:first-child { margin-right: auto; }
+  .identity {
+    background: linear-gradient(90deg, transparent 97%, #73888510 97%) right top / 36px 36px,
+                linear-gradient(transparent 97%, #73888510 97%) right top / 36px 36px;
+    align-items: end;
+  }
+  .identity .name-row .aside { align-self: end; }
+  .identity .intro { font-size: 1.15rem; color: var(--muted); }
+  .job h3 { font-size: 1.2rem; letter-spacing: -.035em; }
+  .job ul, .home-extra p { color: #c3cccb; }
+  .stage + .stage { border-block-start: 1px solid var(--shadow); padding-block-start: var(--space-5); }
+  .version-select { appearance: auto; background: var(--paper); padding: 6px; border: 1px solid var(--shadow); }
+  .version-select:hover { background-image: none; }
+}
+@media screen and (min-width: 760px) {
+  .career > .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 6px 24px; align-items: start; }
+  .career .stage-body { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+  .career .stage-note { grid-column: 1; align-self: start; }
+  .home-extra { padding-inline-start: 34%; }
+}
+
 @page { size: A4 portrait; margin: 0; }
 
 @media print {
   :root {
+    color-scheme: light;
+    --ink: #172022;
+    --paper: #fff;
+    --muted: #465453;
+    --amber: #8c492a;
+    --shadow: #caced0;
     --canvas: #fff;
-    --text-title: 18pt;
+    --text-title: 24pt;
     --text-heading: 12pt;
     --text-body: 10pt;
     --text-small: 9pt;
@@ -635,6 +681,9 @@ a {
   }
 
   .print-only { display: inline; }
+  .identity { border-bottom: 1pt solid var(--amber); margin-bottom: 9pt; padding-bottom: 7pt; }
+  .identity h1::before { display: inline-block; vertical-align: middle; width: 23pt; height: 23pt; margin: 0 6pt 0 0; }
+  .stage > h2 { color: var(--amber); }
 
   /* The story and the call to action stay on screen. */
   .page-nav, .skip-link, .next, .typesheet, .home-extra, .colophon { display: none; }

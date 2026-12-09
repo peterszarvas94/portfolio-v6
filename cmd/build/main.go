@@ -116,7 +116,11 @@ func build() error {
 
 	// Fingerprint the stylesheet and script: content-hashed names let Caddy cache them
 	// forever, and every change gets a new URL, so a deploy can never serve stale assets.
-	if templates.Stylesheet, err = fingerprint("style.css"); err != nil {
+	assets := make(assetURLs)
+	if templates.ResumeIcon, err = assets.asset("static/studies/marks/afterglow-copperline-favicon.svg"); err != nil {
+		return err
+	}
+	if templates.Stylesheet, err = assets.asset("static/style.css"); err != nil {
 		return err
 	}
 	if templates.Script, err = fingerprint("sheet.js"); err != nil {
@@ -128,7 +132,6 @@ func build() error {
 			return err
 		}
 	}
-	assets := make(assetURLs)
 	if err := assets.page("static/studies/index.html", "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
 		return err
 	}

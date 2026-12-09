@@ -22,7 +22,7 @@ Career content lives in `templates/page.templ`. Employer year ranges come from t
 
 The portfolio uses the framed Copperline logo in `static/studies/marks/afterglow-copperline.svg` for its header and the corner-free version for favicons. Its raster companions in `static/studies/` are published as `/favicon.ico` and `/apple-touch-icon.png`.
 
-The résumé retains its OpenMono P, black on an amber square with an inked border. `templates/logo.go` reads the bold font file and converts the glyph outline to a path, then draws every format from it. The résumé inlines the SVG as a data URI for its favicon.
+The résumé page and print layout also use Copperline. The older OpenMono P is still used in the legacy brand assets. `templates/logo.go` reads the bold font file and converts the glyph outline to a path, then draws every format from it.
 
 `mise run brand` writes the files below to `static/brand/`; they are committed. Regenerate them after changing the logo, the name or the intro.
 
