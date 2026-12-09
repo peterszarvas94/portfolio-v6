@@ -5,7 +5,6 @@
 package main
 
 import (
-	"context"
 	"crypto/sha256"
 	"flag"
 	"fmt"
@@ -18,15 +17,12 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-
-	"portfolio/resume"
-	"portfolio/templates"
 )
 
 const outDir = "public"
 
 func main() {
-	serve := flag.Bool("serve", false, "serve public/ after building (local preview only; no redirects)")
+	serve := flag.Bool("serve", false, "serve public/ after building (local preview)")
 	flag.Parse()
 
 	if err := build(); err != nil {
@@ -48,11 +44,19 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		pdf := &resumeSync{page: "http://localhost:" + port + "/cv/"}
-		go pdf.refreshLogged() // the page may have changed since static/resume.pdf was printed
 		log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/cv", "/cv/", "/cv/index.html", "/static/Szarvas_Peter_resume.pdf":
+				http.Redirect(w, r, "/resume.pdf", http.StatusMovedPermanently)
+				return
+			case "/resume", "/resume/", "/resume/index.html":
+				http.Redirect(w, r, "/resume.pdf", http.StatusFound)
+				return
+			case "/resume.pdf":
+				w.Header().Set("Content-Disposition", `inline; filename="Peter-Szarvas-resume.pdf"`)
+			}
 			page := strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(r.URL.Path, ".html")
-			if page || r.URL.Path == "/resume.pdf" {
+			if page {
 				buildMu.Lock()
 				err := build()
 				buildMu.Unlock()
@@ -60,16 +64,6 @@ func main() {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}
-			}
-			switch {
-			case r.URL.Path == "/resume.pdf":
-				// Reprint first if the page changed. No lock held: Chromium loads the page from here.
-				if err := pdf.refresh(); err != nil {
-					http.Error(w, err.Error(), http.StatusInternalServerError)
-					return
-				}
-			case page:
-				go pdf.refreshLogged()
 			}
 			buildMu.RLock()
 			defer buildMu.RUnlock()
@@ -88,7 +82,7 @@ func build() error {
 	}
 
 	// The résumé PDF and the icons clients look for by name live at the site root;
-	// everything else under /static/. The SVG favicon is inlined in the page (templates/assets.go).
+	// everything else under /static/.
 	if err := copyFile("static/resume.pdf", filepath.Join(outDir, "resume.pdf")); err != nil {
 		return fmt.Errorf("resume.pdf missing; run `mise run resume-pdf`: %w", err)
 	}
@@ -101,7 +95,7 @@ func build() error {
 		if err != nil {
 			return err
 		}
-		if path == "static/resume.pdf" || fingerprinted[path] {
+		if path == "static/resume.pdf" || path == "static/style.css" || path == "static/sheet.js" {
 			return nil
 		}
 		target := filepath.Join(outDir, path)
@@ -117,108 +111,17 @@ func build() error {
 	// Fingerprint the stylesheet and script: content-hashed names let Caddy cache them
 	// forever, and every change gets a new URL, so a deploy can never serve stale assets.
 	assets := make(assetURLs)
-	if templates.ResumeIcon, err = assets.asset("static/studies/marks/afterglow-copperline-favicon.svg"); err != nil {
+	if err := os.MkdirAll(filepath.Join(outDir, "studies"), 0o755); err != nil {
 		return err
-	}
-	if templates.Stylesheet, err = assets.asset("static/style.css"); err != nil {
-		return err
-	}
-	if templates.Script, err = fingerprint("sheet.js"); err != nil {
-		return err
-	}
-
-	for _, dir := range []string{"cv", "studies"} {
-		if err := os.MkdirAll(filepath.Join(outDir, dir), 0o755); err != nil {
-			return err
-		}
 	}
 	if err := assets.page("static/studies/index.html", "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
 		return err
 	}
-	if err := assets.page("static/studies/marks/index.html", "static/studies/marks/index.html"); err != nil {
-		return err
-	}
-	page, err := os.Create(filepath.Join(outDir, "cv", "index.html"))
-	if err != nil {
-		return err
-	}
-	if err := templates.Page().Render(context.Background(), page); err != nil {
-		page.Close()
-		return fmt.Errorf("render page: %w", err)
-	}
-	return page.Close()
+	return assets.page("static/studies/marks/index.html", "static/studies/marks/index.html")
 }
 
 // buildMu guards public/: build() replaces it, requests read it.
 var buildMu sync.RWMutex
-
-// resumeSync keeps static/resume.pdf printed from the current page while the preview runs,
-// so the committed PDF (what deploys) never lags behind the templates and print styles.
-// It reprints when the built page changes; the page's SHA-256 at the last print is kept in
-// .cache/, so restarts don't rewrite an unchanged PDF. The dev watcher ignores the PDF.
-type resumeSync struct {
-	page string // the preview's page URL, for Chromium
-	mu   sync.Mutex
-}
-
-const (
-	resumePDF = "static/resume.pdf"
-	resumeKey = ".cache/resume-pdf.sha256"
-)
-
-func (s *resumeSync) refreshLogged() {
-	if err := s.refresh(); err != nil {
-		log.Printf("resume.pdf: %v", err)
-	}
-}
-
-func (s *resumeSync) refresh() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	buildMu.RLock()
-	page, err := os.ReadFile(filepath.Join(outDir, "cv", "index.html"))
-	buildMu.RUnlock()
-	if err != nil {
-		return err
-	}
-	// The page links the fingerprinted stylesheet, so style edits change it too.
-	key := fmt.Sprintf("%x", sha256.Sum256(page))
-	if old, err := os.ReadFile(resumeKey); err == nil && string(old) == key {
-		return nil
-	}
-	tmp := resumePDF + ".tmp"
-	if err := resume.Print(context.Background(), s.page, tmp); err != nil {
-		os.Remove(tmp)
-		return fmt.Errorf("%w(prints with %s; set CHROMIUM_BIN)", err, resume.Browser())
-	}
-	if err := os.Rename(tmp, resumePDF); err != nil {
-		return err
-	}
-	buildMu.Lock()
-	err = copyFile(resumePDF, filepath.Join(outDir, "resume.pdf"))
-	buildMu.Unlock()
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(resumeKey), 0o755); err != nil {
-		return err
-	}
-	log.Printf("Printed %s from the current page", resumePDF)
-	return os.WriteFile(resumeKey, []byte(key), 0o644)
-}
-
-// fingerprinted are the static files published only under a content-hashed name.
-var fingerprinted = map[string]bool{"static/style.css": true, "static/sheet.js": true}
-
-// fingerprint publishes static/<name> as /static/<base>.<hash><ext> (first 10 hex
-// characters of its SHA-256) and returns that URL.
-func fingerprint(name string) (string, error) {
-	data, err := os.ReadFile(filepath.Join("static", name))
-	if err != nil {
-		return "", err
-	}
-	return publishHashed(name, data)
-}
 
 func publishHashed(name string, data []byte) (string, error) {
 	sum := sha256.Sum256(data)
