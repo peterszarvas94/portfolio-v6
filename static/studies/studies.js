@@ -44,6 +44,23 @@ function line(ctx, points, color, width=1) {
   ctx.stroke();
 }
 
+const sphereSprites=new Map();
+function sphereSprite(color){
+  if(sphereSprites.has(color))return sphereSprites.get(color);
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=16;
+  const ctx=sprite.getContext('2d');
+  const light=ctx.createRadialGradient(5,5,0,8,8,8);
+  light.addColorStop(0,'#fff');
+  light.addColorStop(.4,color);
+  light.addColorStop(.8,color);
+  light.addColorStop(1,'#243038');
+  ctx.fillStyle=light;
+  ctx.beginPath();ctx.arc(8,8,8,0,tau);ctx.fill();
+  sphereSprites.set(color,sprite);
+  return sprite;
+}
+
 function draw(canvas,index,time,alternate,mini=false) {
   const {width:w,height:h}=canvas.getBoundingClientRect();
   if (!w || !h) return;
@@ -57,11 +74,13 @@ function draw(canvas,index,time,alternate,mini=false) {
   const study=studies[index];
   const accent=study.color;
   for(const [a,b,size] of stars){
-    ctx.fillStyle=size>.9?'#b4c6bc99':'#96ada657';
-    ctx.fillRect(a/tau*w,b/tau*h,size+.3,size+.3);
+    ctx.globalAlpha=size>.9?.6:.32;
+    ctx.drawImage(sphereSprite('#96ada6'),a/tau*w,b/tau*h,1,1);
   }
+  ctx.globalAlpha=1;
   const vortex=study.form===horizon;
   const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9));
+  const diameter=(mini?1:1.9)/unit;
   ctx.translate(w*.51,h*.51);
   ctx.scale(unit,unit);
   const haze=ctx.createRadialGradient(0,0,.03,0,0,1.7);
@@ -79,7 +98,7 @@ function draw(canvas,index,time,alternate,mini=false) {
     if(mini && grains[i][3]<.5) continue;
     const grain=grains[i], light=grain[3], offset=i*3;
     const secondary=vortex && i%4===3;
-    const [px,py,pz,shade,tint,sizeScale=1,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state,recallAt);
+    const [px,py,pz,shade,tint,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state,recallAt);
     const depth=pz*cy-px*sy;
     let x=px*cy+pz*sy;
     let y=py*cp-depth*sp;
@@ -107,10 +126,9 @@ function draw(canvas,index,time,alternate,mini=false) {
     }
     if(airborne && mix===1 && cameraDepth<0 && x*x+y*y<1)continue;
     const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
-    ctx.fillStyle=tint??(light>.91?'#fffae9':accent);
-    const size=(.005+.009*light)*(mini?1.8:1)*(vortex?.85:1)*sizeScale;
+    const sphere=sphereSprite(tint??(light>.91?'#fffae9':accent));
     ctx.globalAlpha=opacity;
-    ctx.fillRect(x,y,size,size);
+    ctx.drawImage(sphere,x-diameter/2,y-diameter/2,diameter,diameter);
   }
   ctx.globalAlpha=1;
   if(!mini){painted=true;if(progress===1)origin=null}

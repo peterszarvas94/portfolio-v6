@@ -85,7 +85,7 @@ export function waveform([a,b],i,t,harmonized){
   const crest=height+.5;
   const tint=height>.18?'#a1f2ff':height>-.08?'#5ea4fb':'#776ed6';
   return [.97*x+.24*z,.34*depth-.94*height,.94*depth+.34*height,
-    -.38+1.45*crest,tint,.8+.65*crest];
+    -.38+1.45*crest,tint];
 }
 
 export function globePoint(lon,lat){
@@ -147,5 +147,5 @@ export function globe([a,b,r],i,t,launched,recallAt=null){
   return [radius*(x*forward+z/east*along)+(homeX-x)*(1-lift)+side,
     radius*y*forward+(homeY-y)*(1-lift)+dy*.91-depth*.41,
     radius*(z*forward-x/east*along)+(homeZ-z)*(1-lift)+depth*.91+dy*.41,
-    shade+(1.4-shade)*lift,climb<1 || descent>0?'#ffe5b6':'#dcfffb',1+.6*lift,true];
+    shade+(1.4-shade)*lift,climb<1 || descent>0?'#ffe5b6':'#dcfffb',true];
 }
