@@ -31,6 +31,18 @@ Edit the files in `content/` using ordinary Markdown: `#` for the section title,
 `##` for each job or project, an optional italic date, and plain text for the
 description. Edit `content/archive.md` to share books, articles, and podcasts.
 
+Experience, projects, and tools appear in both the portfolio and the résumé. To
+keep a passage on the website only, wrap it in these comments. Put each marker
+on its own unindented line, outside the Markdown blocks it surrounds:
+
+```md
+<!-- web-only -->
+
+This paragraph appears on the website but not in the CV.
+
+<!-- /web-only -->
+```
+
 ## Typography and styles
 
 The particle portfolio uses `static/studies/studies.css`; the private résumé

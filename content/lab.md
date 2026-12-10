@@ -1,3 +1,5 @@
+<!-- web-only -->
+
 # Homelab
 
 I started self-hosting the most critical apps we need. Future plan is to host my
@@ -10,3 +12,5 @@ own AI models, once I have the necessary compute.
 - [Forgejo](https://forgejo.org/) for git
 - [Frigate](https://frigate.video/) for cameras
 - [Backrest](https://garethgeorge.github.io/backrest/) for backups
+
+<!-- /web-only -->

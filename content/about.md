@@ -1,3 +1,5 @@
+<!-- web-only -->
+
 # Peter Szarvas
 
 I am full-stack developer, contractor, solo builder, with an always changing and
@@ -11,3 +13,5 @@ I also used many operating systems, but finally landed on
 In this new age of AI I am experimenting with new design ideas,
 [open-source](/open-source) utility projects any building my own
 [SaaS](https://bandcash.app)
+
+<!-- /web-only -->

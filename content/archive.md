@@ -1,3 +1,5 @@
+<!-- web-only -->
+
 # Reading
 
 ## Books
@@ -10,3 +12,5 @@
 ## Articles
 
 - [Not holding back the ocean](https://ethanniser.com/blog/not-holding-back-the-ocean/)
+
+<!-- /web-only -->

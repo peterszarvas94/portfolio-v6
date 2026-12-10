@@ -1,7 +1,11 @@
 # Developer tools
 
+<!-- web-only -->
+
 I made these tools based on existing projects, but turned them into
 dependency-free, standalone tools that I and others can use in their projects.
+
+<!-- /web-only -->
 
 ## [Templucide](https://github.com/peterszarvas94/templucide)
 
