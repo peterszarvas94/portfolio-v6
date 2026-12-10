@@ -1,314 +1,514 @@
-import {horizon,schwarzschildRadius,gravity,globe,prepareSatellites,planLandings,waveform,chip,chipCenter} from './forms.js';
-import {palette,flight} from './scene-settings.js';
-import {imageRadius} from './schwarzschild.js';
-import {setupFullscreen} from './fullscreen.js';
+import {
+  horizon,
+  schwarzschildRadius,
+  gravity,
+  globe,
+  prepareSatellites,
+  planLandings,
+  waveform,
+  chip,
+  chipCenter,
+} from "./forms.js";
+import { palette, flight } from "./scene-settings.js";
+import { imageRadius } from "./schwarzschild.js";
+import { setupFullscreen } from "./fullscreen.js";
 
 const studies = [
-  {slug:'event-horizon', name:'About me', type:'Schwarzschild lens', form:horizon, color:'#c7b9a2', action:['Strengthen','Restore'], modes:['Normal gravity','Stronger gravity']},
-  {slug:'gravity', name:'Projects', type:'Gravity well', form:gravity, color:'#ffa463', action:['Loosen','Gather'], modes:['Gathered','Loose']},
-  {slug:'relay', name:'Open source', type:'Orbital atlas', form:globe, color:palette.ocean, action:['Launch','Recall'], modes:['Atlas','Satellites']},
-  {slug:'echo', name:'Experience', type:'Wave field', form:waveform, color:'#c29bff', action:['Harmonize','Release'], modes:['Free waves','Harmonic']},
-  {slug:'chip', name:'Lab', type:'Exploded chip', form:chip, color:'#b6e89a', action:['Assemble','Separate'], modes:['Exploded','Assembled']}
+  {
+    slug: "event-horizon",
+    name: "About me",
+    type: "Schwarzschild lens",
+    form: horizon,
+    color: "#c7b9a2",
+    action: ["Strengthen", "Restore"],
+    modes: ["Normal gravity", "Stronger gravity"],
+  },
+  {
+    slug: "gravity",
+    name: "Projects",
+    type: "Gravity well",
+    form: gravity,
+    color: "#ffa463",
+    action: ["Loosen", "Gather"],
+    modes: ["Gathered", "Loose"],
+  },
+  {
+    slug: "relay",
+    name: "Open source",
+    type: "Orbital atlas",
+    form: globe,
+    color: palette.ocean,
+    action: ["Launch", "Recall"],
+    modes: ["Atlas", "Satellites"],
+  },
+  {
+    slug: "echo",
+    name: "Experience",
+    type: "Wave field",
+    form: waveform,
+    color: "#c29bff",
+    action: ["Harmonize", "Release"],
+    modes: ["Free waves", "Harmonic"],
+  },
+  {
+    slug: "chip",
+    name: "Lab",
+    type: "Exploded chip",
+    form: chip,
+    color: "#b6e89a",
+    action: ["Assemble", "Separate"],
+    modes: ["Exploded", "Assembled"],
+  },
 ];
-let angle=0, pitch=0, drag=null;
-let zoom=1;
-const $ = selector => document.querySelector(selector);
+let angle = 0,
+  pitch = 0,
+  drag = null;
+let zoom = 1;
+const $ = (selector) => document.querySelector(selector);
 const tau = Math.PI * 2;
 let seed = 41;
 function random() {
-  seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return seed / 4294967296;
 }
-const grains = Array.from({length:6800}, () => [random()*tau,random()*tau,random(),random()]);
-const crew=prepareSatellites(grains);
-let gpu=null;
-const stars = grains.slice(0,200);
-const number = i => String(i+1).padStart(2,'0');
-const positions=new Float32Array(grains.length*3);
-let origin=null, morphStart=0, morphDuration=.8, painted=false;
-let blendFrom=0, blendStart=0;
-let launchTime=0;
-let recallAt=null;
+const grains = Array.from({ length: 6800 }, () => [
+  random() * tau,
+  random() * tau,
+  random(),
+  random(),
+]);
+const crew = prepareSatellites(grains);
+let gpu = null;
+const stars = grains.slice(0, 200);
+const number = (i) => String(i + 1).padStart(2, "0");
+const positions = new Float32Array(grains.length * 3);
+let origin = null,
+  morphStart = 0,
+  morphDuration = 0.8,
+  painted = false;
+let blendFrom = 0,
+  blendStart = 0;
+let launchTime = 0;
+let recallAt = null;
 
-function actionBlend(){
-  const target=Number(alternate);
-  if(paused)return target;
-  const progress=Math.min(1,(time-blendStart)/.8);
-  return blendFrom+(target-blendFrom)*progress*progress*(3-2*progress);
+function actionBlend() {
+  const target = Number(alternate);
+  if (paused) return target;
+  const progress = Math.min(1, (time - blendStart) / 0.8);
+  return (
+    blendFrom + (target - blendFrom) * progress * progress * (3 - 2 * progress)
+  );
 }
 
-
-const sphereSprites=new Map();
-function sphereSprite(color){
-  if(sphereSprites.has(color))return sphereSprites.get(color);
-  const sprite=document.createElement('canvas');
-  sprite.width=sprite.height=16;
-  const ctx=sprite.getContext('2d');
-  const light=ctx.createRadialGradient(5,5,0,8,8,8);
-  light.addColorStop(0,'#fff');
-  light.addColorStop(.4,color);
-  light.addColorStop(.8,color);
-  light.addColorStop(1,'#243038');
-  ctx.fillStyle=light;
-  ctx.beginPath();ctx.arc(8,8,8,0,tau);ctx.fill();
-  sphereSprites.set(color,sprite);
+const sphereSprites = new Map();
+function sphereSprite(color) {
+  if (sphereSprites.has(color)) return sphereSprites.get(color);
+  const sprite = document.createElement("canvas");
+  sprite.width = sprite.height = 16;
+  const ctx = sprite.getContext("2d");
+  const light = ctx.createRadialGradient(5, 5, 0, 8, 8, 8);
+  light.addColorStop(0, "#fff");
+  light.addColorStop(0.4, color);
+  light.addColorStop(0.8, color);
+  light.addColorStop(1, "#243038");
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.arc(8, 8, 8, 0, tau);
+  ctx.fill();
+  sphereSprites.set(color, sprite);
   return sprite;
 }
 
-function draw(canvas,index,time,alternate,mini=false) {
-  const w=canvas.clientWidth,h=canvas.clientHeight;
+function draw(canvas, index, time, alternate, mini = false) {
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight;
   if (!w || !h) return;
-  const vortex=studies[index].form===horizon;
-  const ratio=devicePixelRatio;
-  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
-    canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
+  const vortex = studies[index].form === horizon;
+  const ratio = devicePixelRatio;
+  if (
+    canvas.width !== Math.round(w * ratio) ||
+    canvas.height !== Math.round(h * ratio)
+  ) {
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
   }
-  const study=studies[index];
-  const unit=Math.min(w/3.5,h/(vortex?3.5:mini?2.45:2.9))*(mini?1:zoom);
-  const progress=mini||!origin?1:Math.min(1,(time-morphStart)/morphDuration);
-  const mix=progress*progress*(3-2*progress);
-  const yaw=mini?0:angle;
-  const tilt=mini?(vortex?-.12:0):pitch;
-  const state=!mini&&(vortex||study.form===waveform||study.form===chip)?actionBlend():alternate;
-  const formTime=study.form===globe&&!mini?time-launchTime:time;
-  const center=study.form===chip?chipCenter(yaw,tilt,state):[0,0];
-  const particleSize=mini?1:1.9;
-  const detail=mini?0:Math.max(0,(zoom-1)/(maxZoom-1));
-  if(gpu){
-    gpu.draw(canvas,{w,h,unit,particleSize,detail,index,time:formTime,state,yaw,pitch:tilt,mini,recallAt,mix,center});
-    if(!mini){painted=true;if(progress===1)origin=null}
+  const study = studies[index];
+  const unit =
+    Math.min(w / 3.5, h / (vortex ? 3.5 : mini ? 2.45 : 2.9)) *
+    (mini ? 1 : zoom);
+  const progress =
+    mini || !origin ? 1 : Math.min(1, (time - morphStart) / morphDuration);
+  const mix = progress * progress * (3 - 2 * progress);
+  const yaw = mini ? 0 : angle;
+  const tilt = mini ? (vortex ? -0.12 : 0) : pitch;
+  const state =
+    !mini && (vortex || study.form === waveform || study.form === chip)
+      ? actionBlend()
+      : alternate;
+  const formTime = study.form === globe && !mini ? time - launchTime : time;
+  const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
+  const particleSize = mini ? 1 : 1.9;
+  const detail = mini ? 0 : Math.max(0, (zoom - 1) / (maxZoom - 1));
+  if (gpu) {
+    gpu.draw(canvas, {
+      w,
+      h,
+      unit,
+      particleSize,
+      detail,
+      index,
+      time: formTime,
+      state,
+      yaw,
+      pitch: tilt,
+      mini,
+      recallAt,
+      mix,
+      center,
+    });
+    if (!mini) {
+      painted = true;
+      if (progress === 1) origin = null;
+    }
     return;
   }
-  const ctx=canvas.getContext('2d');
-  ctx.setTransform(ratio,0,0,ratio,0,0);
-  ctx.clearRect(0,0,w,h);
-  const accent=study.color;
-  for(const [a,b,size] of stars){
-    ctx.globalAlpha=size>.9?.6:.32;
-    ctx.drawImage(sphereSprite('#96ada6'),a/tau*w,b/tau*h,1,1);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const accent = study.color;
+  for (const [a, b, size] of stars) {
+    ctx.globalAlpha = size > 0.9 ? 0.6 : 0.32;
+    ctx.drawImage(sphereSprite("#96ada6"), (a / tau) * w, (b / tau) * h, 1, 1);
   }
-  ctx.globalAlpha=1;
-  const diameter=particleSize/unit;
-  ctx.translate(w/2,h/2);
-  ctx.scale(unit,unit);
-  const haze=ctx.createRadialGradient(0,0,.03,0,0,1.7);
-  haze.addColorStop(0,accent+'18'); haze.addColorStop(1,accent+'00');
-  ctx.fillStyle=haze; ctx.fillRect(-2,-2,4,4);
-  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(tilt),sp=Math.sin(tilt);
-  const rs=schwarzschildRadius(state);
-  for(let i=0;i<grains.length;i++){
+  ctx.globalAlpha = 1;
+  const diameter = particleSize / unit;
+  ctx.translate(w / 2, h / 2);
+  ctx.scale(unit, unit);
+  const haze = ctx.createRadialGradient(0, 0, 0.03, 0, 0, 1.7);
+  haze.addColorStop(0, accent + "18");
+  haze.addColorStop(1, accent + "00");
+  ctx.fillStyle = haze;
+  ctx.fillRect(-2, -2, 4, 4);
+  const cy = Math.cos(yaw),
+    sy = Math.sin(yaw),
+    cp = Math.cos(tilt),
+    sp = Math.sin(tilt);
+  const rs = schwarzschildRadius(state);
+  for (let i = 0; i < grains.length; i++) {
     // Keep complete groups of four so the secondary lens images and chip edges survive.
-    const visibility=i%8<4?1:Math.min(1,Math.max(0,detail*2-grains[i-i%4][1]/tau));
-    if(!visibility)continue;
-    if(mini && grains[i][3]<.5) continue;
-    const grain=grains[i], light=grain[3], offset=i*3;
-    const secondary=vortex && i%4===3;
-    const [px,py,pz,shade,tint,airborne]=study.form(secondary?grains[i-1]:grain,i,formTime,state,recallAt);
-    const depth=pz*cy-px*sy;
-    let x=px*cy+pz*sy-center[0];
-    let y=py*cp-depth*sp-center[1];
-    const cameraDepth=depth*cp+py*sp;
-    let z=shade+.55*cameraDepth;
-    if(vortex){
-      const separation=Math.hypot(x,y);
-      const sourceAngle=Math.atan2(separation,cameraDepth);
-      const sweep=secondary?tau-sourceAngle:sourceAngle;
-      const impact=imageRadius(Math.hypot(separation,cameraDepth),sweep,rs);
-      const scale=(secondary?-impact:impact)/Math.max(separation,1e-8);
-      x*=scale;y*=scale;
-      if(secondary)z-=.75;
-      const screenX=x*.988+y*.155;
-      y=y*.988-x*.155;
-      x=screenX;
+    const visibility =
+      i % 8 < 4
+        ? 1
+        : Math.min(1, Math.max(0, detail * 2 - grains[i - (i % 4)][1] / tau));
+    if (!visibility) continue;
+    if (mini && grains[i][3] < 0.5) continue;
+    const grain = grains[i],
+      light = grain[3],
+      offset = i * 3;
+    const secondary = vortex && i % 4 === 3;
+    const [px, py, pz, shade, tint, airborne] = study.form(
+      secondary ? grains[i - 1] : grain,
+      i,
+      formTime,
+      state,
+      recallAt,
+    );
+    const depth = pz * cy - px * sy;
+    let x = px * cy + pz * sy - center[0];
+    let y = py * cp - depth * sp - center[1];
+    const cameraDepth = depth * cp + py * sp;
+    let z = shade + 0.55 * cameraDepth;
+    if (vortex) {
+      const separation = Math.hypot(x, y);
+      const sourceAngle = Math.atan2(separation, cameraDepth);
+      const sweep = secondary ? tau - sourceAngle : sourceAngle;
+      const impact = imageRadius(
+        Math.hypot(separation, cameraDepth),
+        sweep,
+        rs,
+      );
+      const scale = (secondary ? -impact : impact) / Math.max(separation, 1e-8);
+      x *= scale;
+      y *= scale;
+      if (secondary) z -= 0.75;
+      const screenX = x * 0.988 + y * 0.155;
+      y = y * 0.988 - x * 0.155;
+      x = screenX;
     }
-    if(mix<1){
-      x=origin[offset]+(x-origin[offset])*mix;
-      y=origin[offset+1]+(y-origin[offset+1])*mix;
-      z=origin[offset+2]+(z-origin[offset+2])*mix;
+    if (mix < 1) {
+      x = origin[offset] + (x - origin[offset]) * mix;
+      y = origin[offset + 1] + (y - origin[offset + 1]) * mix;
+      z = origin[offset + 2] + (z - origin[offset + 2]) * mix;
     }
-    if(!mini){
-      positions[offset]=x;positions[offset+1]=y;positions[offset+2]=z;
+    if (!mini) {
+      positions[offset] = x;
+      positions[offset + 1] = y;
+      positions[offset + 2] = z;
     }
-    if(airborne && mix===1 && cameraDepth<0 && x*x+y*y<1)continue;
-    const opacity=Math.min(1,Math.max(.09,.43+.45*z+.23*light));
-    const sphere=sphereSprite(tint??(light>.91?palette.highlight:accent));
-    ctx.globalAlpha=opacity*visibility;
-    ctx.drawImage(sphere,x-diameter/2,y-diameter/2,diameter,diameter);
+    if (airborne && mix === 1 && cameraDepth < 0 && x * x + y * y < 1) continue;
+    const opacity = Math.min(1, Math.max(0.09, 0.43 + 0.45 * z + 0.23 * light));
+    const sphere = sphereSprite(
+      tint ?? (light > 0.91 ? palette.highlight : accent),
+    );
+    ctx.globalAlpha = opacity * visibility;
+    ctx.drawImage(
+      sphere,
+      x - diameter / 2,
+      y - diameter / 2,
+      diameter,
+      diameter,
+    );
   }
-  ctx.globalAlpha=1;
-  if(!mini){painted=true;if(progress===1)origin=null}
+  ctx.globalAlpha = 1;
+  if (!mini) {
+    painted = true;
+    if (progress === 1) origin = null;
+  }
 }
 
-let index=0, alternate=false, time=0, frame=0, last=0;
-const preference=matchMedia('(prefers-reduced-motion: reduce)');
-let paused=preference.matches;
-const pageNames={'event-horizon':'',gravity:'projects',relay:'open-source',echo:'experience',chip:'lab'};
-const compactNames=['About','Projects','Tools','Work','Lab'];
-const cards=studies.map((study,i)=>{
-  const card=document.createElement('a');
-  const page=pageNames[study.slug];
-  card.href=page?'/?page='+page:'/';
-  card.innerHTML=`<div class="thumb"><canvas aria-hidden="true"></canvas><span>${number(i)}</span></div><div class="card-caption"><span class="full-name">${study.name}</span><span class="compact-name">${compactNames[i]}</span><small aria-hidden="true">↗</small></div>`;
-  $('nav').append(card);return card;
+let index = 0,
+  alternate = false,
+  time = 0,
+  frame = 0,
+  last = 0;
+const preference = matchMedia("(prefers-reduced-motion: reduce)");
+let paused = preference.matches;
+const pageNames = {
+  "event-horizon": "",
+  gravity: "projects",
+  relay: "open-source",
+  echo: "experience",
+  chip: "lab",
+};
+const compactNames = ["About", "Projects", "Tools", "Work", "Lab"];
+const cards = studies.map((study, i) => {
+  const card = document.createElement("a");
+  const page = pageNames[study.slug];
+  card.href = page ? "/?page=" + page : "/";
+  card.innerHTML = `<div class="thumb"><canvas aria-hidden="true"></canvas><span>${number(i)}</span></div><div class="card-caption"><span class="full-name">${study.name}</span><span class="compact-name">${compactNames[i]}</span><small aria-hidden="true">↗</small></div>`;
+  $("nav").append(card);
+  return card;
 });
-function render(){draw($('#scene'),index,time,alternate)}
-function animate(now){
-  if(gpu || now-last>=33){
-    if(last){
-      const elapsed=Math.min(now-last,100)/1000;
-      time+=elapsed;
-      if(recallAt!==null && time-launchTime-recallAt>=flight.recall){
-        alternate=false;recallAt=null;controls();
+function render() {
+  draw($("#scene"), index, time, alternate);
+}
+function animate(now) {
+  if (gpu || now - last >= 33) {
+    if (last) {
+      const elapsed = Math.min(now - last, 100) / 1000;
+      time += elapsed;
+      if (recallAt !== null && time - launchTime - recallAt >= flight.recall) {
+        alternate = false;
+        recallAt = null;
+        controls();
       }
-      if(!drag)angle=(angle+elapsed*(index===0?.065:.15))%tau;
+      if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
     }
-    last=now;render();
+    last = now;
+    render();
   }
-  frame=requestAnimationFrame(animate);
+  frame = requestAnimationFrame(animate);
 }
-function motion(){
-  cancelAnimationFrame(frame);last=0;
-  if(paused && recallAt!==null){alternate=false;recallAt=null;controls()}
-  if(paused){origin=null;blendFrom=Number(alternate);render()}
-  const motionButton=$('#motion');
-  motionButton.title=paused?'Play':'Pause';
-  motionButton.setAttribute('aria-label',motionButton.title);
-  motionButton.classList.toggle('paused',paused);
-  if(!paused&&!document.hidden)frame=requestAnimationFrame(animate);
+function motion() {
+  cancelAnimationFrame(frame);
+  last = 0;
+  if (paused && recallAt !== null) {
+    alternate = false;
+    recallAt = null;
+    controls();
+  }
+  if (paused) {
+    origin = null;
+    blendFrom = Number(alternate);
+    render();
+  }
+  const motionButton = $("#motion");
+  motionButton.title = paused ? "Play" : "Pause";
+  motionButton.setAttribute("aria-label", motionButton.title);
+  motionButton.classList.toggle("paused", paused);
+  if (!paused && !document.hidden) frame = requestAnimationFrame(animate);
 }
-function select(){
+function select() {
   beginMorph();
-  const url=new URL(location.href);
-  const legacy=studies.find(s=>url.hash==='#'+s.slug);
-  if(legacy && !url.searchParams.has('page')){
-    url.hash='';
-    if(pageNames[legacy.slug])url.searchParams.set('page',pageNames[legacy.slug]);
-    history.replaceState(null,'',url);
+  const url = new URL(location.href);
+  const legacy = studies.find((s) => url.hash === "#" + s.slug);
+  if (legacy && !url.searchParams.has("page")) {
+    url.hash = "";
+    if (pageNames[legacy.slug])
+      url.searchParams.set("page", pageNames[legacy.slug]);
+    history.replaceState(null, "", url);
   }
-  const page=url.searchParams.get('page') || '';
-  index=Math.max(0,studies.findIndex(s=>pageNames[s.slug]===page));
-  const study=studies[index];alternate=false;
-  for(const section of document.querySelectorAll('[data-page]'))section.hidden=section.dataset.page!==study.slug;
-  document.title=`${study.name} — Peter Szarvas`;
-  recallAt=null;
-  blendFrom=0;
-  angle=0;pitch=study.form===horizon?-.12:0;drag=null;
-  document.documentElement.style.setProperty('--accent',study.color);
-  $('#type').textContent=`STUDY ${number(index)} / ${study.type.toUpperCase()}`;
-  $('#title').textContent=study.name;
-  $('#figure').textContent=number(index);
-  $('#system').textContent=study.slug.toUpperCase();
-  cards.forEach((card,i)=>{if(i===index)card.setAttribute('aria-current','true');else card.removeAttribute('aria-current')});
+  const page = url.searchParams.get("page") || "";
+  index = Math.max(
+    0,
+    studies.findIndex((s) => pageNames[s.slug] === page),
+  );
+  const study = studies[index];
+  alternate = false;
+  for (const section of document.querySelectorAll("[data-page]"))
+    section.hidden = section.dataset.page !== study.slug;
+  document.title = `${study.name} — Peter Szarvas`;
+  recallAt = null;
+  blendFrom = 0;
+  angle = 0;
+  pitch = study.form === horizon ? -0.12 : 0;
+  drag = null;
+  document.documentElement.style.setProperty("--accent", study.color);
+  $("#type").textContent =
+    `STUDY ${number(index)} / ${study.type.toUpperCase()}`;
+  $("#title").textContent = study.name;
+  $("#figure").textContent = number(index);
+  $("#system").textContent = study.slug.toUpperCase();
+  cards.forEach((card, i) => {
+    if (i === index) card.setAttribute("aria-current", "true");
+    else card.removeAttribute("aria-current");
+  });
   controls();
 }
-function controls(){
-  const study=studies[index];
-  $('#action').textContent=study.action[Number(alternate)];
-  $('#mode').textContent='MODE / '+study.modes[Number(alternate)].toUpperCase();
-  $('#action').disabled=recallAt!==null;
-  if(recallAt!==null)$('#mode').textContent='MODE / LANDING';
+function controls() {
+  const study = studies[index];
+  $("#action").textContent = study.action[Number(alternate)];
+  $("#mode").textContent =
+    "MODE / " + study.modes[Number(alternate)].toUpperCase();
+  $("#action").disabled = recallAt !== null;
+  if (recallAt !== null) $("#mode").textContent = "MODE / LANDING";
   render();
 }
-function beginMorph(duration=.8){
-  origin=null;
-  if(painted&&!paused){
-    if(gpu){gpu.snapshot();origin=true}
-    else origin=positions.slice();
+function beginMorph(duration = 0.8) {
+  origin = null;
+  if (painted && !paused) {
+    if (gpu) {
+      gpu.snapshot();
+      origin = true;
+    } else origin = positions.slice();
   }
-  morphStart=time;
-  morphDuration=duration;
+  morphStart = time;
+  morphDuration = duration;
 }
-if(navigator.gpu){
-  try{
-    const {createRenderer}=await import('./gpu.js');
-    gpu=await createRenderer(grains,crew,studies,fallback);
-  }catch(error){console.warn('WebGPU initialization failed:',error);}
+if (navigator.gpu) {
+  try {
+    const { createRenderer } = await import("./gpu.js");
+    gpu = await createRenderer(grains, crew, studies, fallback);
+  } catch (error) {
+    console.warn("WebGPU initialization failed:", error);
+  }
 }
-$('#action').onclick=()=>{
-  if(studies[index].form===horizon || studies[index].form===waveform || studies[index].form===chip){
-    blendFrom=actionBlend();
-    blendStart=time;
-  }else if(studies[index].form===globe){
-    if(alternate && !paused){
-      recallAt=time-launchTime;
-      const landings=planLandings(grains,recallAt);
+$("#action").onclick = () => {
+  if (
+    studies[index].form === horizon ||
+    studies[index].form === waveform ||
+    studies[index].form === chip
+  ) {
+    blendFrom = actionBlend();
+    blendStart = time;
+  } else if (studies[index].form === globe) {
+    if (alternate && !paused) {
+      recallAt = time - launchTime;
+      const landings = planLandings(grains, recallAt);
       gpu?.setLandings(landings);
-      controls();return;
+      controls();
+      return;
     }
-    launchTime=time-(paused?4:0);
-  }else beginMorph();
-  alternate=!alternate;
-  if(paused)blendFrom=Number(alternate);
+    launchTime = time - (paused ? 4 : 0);
+  } else beginMorph();
+  alternate = !alternate;
+  if (paused) blendFrom = Number(alternate);
   controls();
 };
-const scene=$('.field');
-const zoomInput=$('#zoom');
-const pointers=new Map();
-let pinch=null;
-let zoomFrame=0;
-let lastZoomTime=0;
-let targetZoom=1;
-const zoomReading=$('#zoom-reading');
-const minZoom=Number(zoomInput.min),maxZoom=Number(zoomInput.max);
-function updateZoom(now){
+const scene = $(".field");
+const zoomInput = $("#zoom");
+const pointers = new Map();
+let pinch = null;
+let zoomFrame = 0;
+let lastZoomTime = 0;
+let targetZoom = 1;
+const zoomReading = $("#zoom-reading");
+const minZoom = Number(zoomInput.min),
+  maxZoom = Number(zoomInput.max);
+function updateZoom(now) {
   // Follow the latest input continuously, independent of gesture or display frame rate.
-  const elapsed=Math.max(0,now-lastZoomTime);
-  lastZoomTime=now;
-  zoom=targetZoom+(zoom-targetZoom)*Math.exp(-elapsed/100);
-  if(preference.matches || Math.abs(targetZoom-zoom)<.001)zoom=targetZoom;
-  zoomReading.textContent=zoom.toFixed(2)+'×';
-  zoomInput.parentElement.style.setProperty('--zoom-position',(zoom-minZoom)/(maxZoom-minZoom));
-  if(paused || zoom===targetZoom)render();
-  zoomFrame=zoom===targetZoom?0:requestAnimationFrame(updateZoom);
+  const elapsed = Math.max(0, now - lastZoomTime);
+  lastZoomTime = now;
+  zoom = targetZoom + (zoom - targetZoom) * Math.exp(-elapsed / 100);
+  if (preference.matches || Math.abs(targetZoom - zoom) < 0.001)
+    zoom = targetZoom;
+  zoomReading.textContent = zoom.toFixed(2) + "×";
+  zoomInput.parentElement.style.setProperty(
+    "--zoom-position",
+    (zoom - minZoom) / (maxZoom - minZoom),
+  );
+  if (paused || zoom === targetZoom) render();
+  zoomFrame = zoom === targetZoom ? 0 : requestAnimationFrame(updateZoom);
 }
-function setZoom(value,immediate=false){
-  zoomInput.value=value;
-  targetZoom=zoomInput.valueAsNumber;
-  zoomInput.setAttribute('aria-valuetext',targetZoom.toFixed(2)+'×');
-  if(immediate || preference.matches){
+function setZoom(value, immediate = false) {
+  zoomInput.value = value;
+  targetZoom = zoomInput.valueAsNumber;
+  zoomInput.setAttribute("aria-valuetext", targetZoom.toFixed(2) + "×");
+  if (immediate || preference.matches) {
     cancelAnimationFrame(zoomFrame);
-    zoom=targetZoom;
+    zoom = targetZoom;
     updateZoom(performance.now());
-  }else if(!zoomFrame && zoom!==targetZoom){
-    lastZoomTime=performance.now();
-    zoomFrame=requestAnimationFrame(updateZoom);
+  } else if (!zoomFrame && zoom !== targetZoom) {
+    lastZoomTime = performance.now();
+    zoomFrame = requestAnimationFrame(updateZoom);
   }
 }
-zoomInput.oninput=()=>setZoom(zoomInput.valueAsNumber);
-$('#zoom-reset').onclick=()=>setZoom(1);
-function separation(){
-  const [a,b]=pointers.values();
-  return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+zoomInput.oninput = () => setZoom(zoomInput.valueAsNumber);
+$("#zoom-reset").onclick = () => setZoom(1);
+function separation() {
+  const [a, b] = pointers.values();
+  return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
 }
-function startDrag(id,point){drag={id,x:point.x,y:point.y,angle,pitch}}
-scene.onpointerdown=e=>{
-  if(e.button!==0 || pointers.size>=2)return;
-  if(pointers.size && (!scene.closest('[data-full]') || e.pointerType!=='touch'))return;
-  const point={x:e.clientX,y:e.clientY};
-  pointers.set(e.pointerId,point);
+function startDrag(id, point) {
+  drag = { id, x: point.x, y: point.y, angle, pitch };
+}
+scene.onpointerdown = (e) => {
+  if (e.button !== 0 || pointers.size >= 2) return;
+  if (
+    pointers.size &&
+    (!scene.closest("[data-full]") || e.pointerType !== "touch")
+  )
+    return;
+  const point = { x: e.clientX, y: e.clientY };
+  pointers.set(e.pointerId, point);
   scene.setPointerCapture(e.pointerId);
-  if(pointers.size===2)pinch={distance:separation(),zoom:targetZoom};
-  else startDrag(e.pointerId,point);
+  if (pointers.size === 2) pinch = { distance: separation(), zoom: targetZoom };
+  else startDrag(e.pointerId, point);
 };
-scene.onpointermove=e=>{
-  if(!pointers.has(e.pointerId))return;
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pinch){setZoom(pinch.zoom*separation()/pinch.distance);return}
-  if(!drag||drag.id!==e.pointerId)return;
-  origin=null;
-  angle=drag.angle+(e.clientX-drag.x)*.009;
-  pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,drag.pitch-(e.clientY-drag.y)*.009));
+scene.onpointermove = (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch) {
+    setZoom((pinch.zoom * separation()) / pinch.distance);
+    return;
+  }
+  if (!drag || drag.id !== e.pointerId) return;
+  origin = null;
+  angle = drag.angle + (e.clientX - drag.x) * 0.009;
+  pitch = Math.max(
+    -Math.PI / 2,
+    Math.min(Math.PI / 2, drag.pitch - (e.clientY - drag.y) * 0.009),
+  );
   render();
 };
-scene.onlostpointercapture=e=>{
-  if(!pointers.delete(e.pointerId))return;
-  pinch=null;drag=null;
-  for(const [id,point] of pointers)startDrag(id,point);
+scene.onlostpointercapture = (e) => {
+  if (!pointers.delete(e.pointerId)) return;
+  pinch = null;
+  drag = null;
+  for (const [id, point] of pointers) startDrag(id, point);
 };
-$('#motion').onclick=()=>{paused=!paused;motion()};
-preference.onchange=()=>{paused=preference.matches;motion()};
-history.scrollRestoration='manual';
-function scrollToTop(){window.scrollTo({top:0,left:0,behavior:'instant'})}
+$("#motion").onclick = () => {
+  paused = !paused;
+  motion();
+};
+preference.onchange = () => {
+  paused = preference.matches;
+  motion();
+};
+history.scrollRestoration = "manual";
+function scrollToTop() {
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+}
 const scenePaths = new Set([
   "/",
   "/index.html",
@@ -353,28 +553,43 @@ document.addEventListener("click", (event) => {
   }
   scrollToTop();
 });
-addEventListener('popstate',()=>{
-  const url=new URL(location.href);
-  if(url.hash || (url.searchParams.get('page') || '')!==pageNames[studies[index].slug])select();
+addEventListener("popstate", () => {
+  const url = new URL(location.href);
+  if (
+    url.hash ||
+    (url.searchParams.get("page") || "") !== pageNames[studies[index].slug]
+  )
+    select();
   scrollToTop();
 });
-addEventListener('pageshow',event=>{if(event.persisted)scrollToTop()});
-document.addEventListener('visibilitychange',motion);
-function redraw(){
+addEventListener("pageshow", (event) => {
+  if (event.persisted) scrollToTop();
+});
+document.addEventListener("visibilitychange", motion);
+function redraw() {
   render();
-  cards.forEach((card,i)=>draw(card.querySelector('canvas'),i,0,false,true));
+  cards.forEach((card, i) =>
+    draw(card.querySelector("canvas"), i, 0, false, true),
+  );
 }
-function fallback(reason){
-  console.warn('Using Canvas 2D:',reason);
-  gpu=null;origin=null;painted=false;
-  for(const canvas of document.querySelectorAll('canvas'))canvas.replaceWith(canvas.cloneNode(false));
+function fallback(reason) {
+  console.warn("Using Canvas 2D:", reason);
+  gpu = null;
+  origin = null;
+  painted = false;
+  for (const canvas of document.querySelectorAll("canvas"))
+    canvas.replaceWith(canvas.cloneNode(false));
   redraw();
 }
 new ResizeObserver(redraw).observe(document.body);
-new ResizeObserver(render).observe($('.field'));
-setupFullscreen($('.stage'),duration=>{
-  pointers.clear();pinch=null;drag=null;
-  if(duration)beginMorph(duration/1000);
-  setZoom(1,!duration);
+new ResizeObserver(render).observe($(".field"));
+setupFullscreen($(".stage"), (duration) => {
+  pointers.clear();
+  pinch = null;
+  drag = null;
+  if (duration) beginMorph(duration / 1000);
+  setZoom(1, !duration);
 });
-select();motion();scrollToTop();
+select();
+motion();
+scrollToTop();

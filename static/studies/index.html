@@ -1,86 +1,290 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Peter Szarvas — Full-stack developer</title>
-  <meta name="description" content="Peter Szarvas, full-stack developer in Martonvásár, Hungary. Independent projects, open-source tools, experience and experiments in self-hosting.">
-  <meta name="theme-color" content="#101416">
-  <meta property="og:title" content="Peter Szarvas — Full-stack developer">
-  <meta property="og:description" content="Web applications, open-source tools and experiments in self-hosting.">
-  <link rel="canonical" href="https://peterszarvas.hu/">
-  <link rel="icon" href="/static/studies/favicon.ico" sizes="16x16 32x32 48x48">
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/studies/copperline-32.png">
-  <link rel="apple-touch-icon" href="/static/studies/apple-touch-icon.png">
-  <link rel="stylesheet" href="/static/studies/studies.css">
-  <link rel="modulepreload" href="/static/studies/studies.js">
-  <script>document.documentElement.classList.add('scene-loading')</script>
-  <script type="module">
-    try { await import('/static/studies/studies.js') }
-    finally { document.documentElement.classList.remove('scene-loading') }
-  </script>
-</head>
-<body>
-  <header class="site-header"><a class="brand" href="/">Peter Szarvas</a><span class="division">/ &nbsp; FULL-STACK DEVELOPER</span><a class="site-button" href="/resume.pdf">Résumé <span aria-hidden="true">→</span></a></header>
-  <main>
-    <div class="section"><span><i></i> PORTFOLIO</span><span>MARTONVÁSÁR &nbsp; / &nbsp; HUNGARY</span></div>
-    <section class="stage" aria-labelledby="title">
-      <div class="scene-loader" role="status">
-        <svg viewBox="0 0 160 96" width="160" height="96" fill="none" aria-hidden="true">
-          <path d="M8 48h10m124 0h10M80 5v6m0 74v6" stroke="#54615e"/>
-          <circle cx="80" cy="48" r="23" stroke="#596460"/>
-          <g transform="translate(80 48) rotate(-17) scale(1 .32)">
-            <circle r="55" stroke="currentColor" vector-effect="non-scaling-stroke" opacity=".55"/>
-            <g class="orbiter"><circle cx="55" r="3" transform="scale(1 3.125)" fill="currentColor"/></g>
-          </g>
-          <circle cx="80" cy="48" r="2" fill="currentColor"/>
-        </svg>
-        <span>Loading simulation</span>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>Peter Szarvas — Full-stack developer</title>
+    <meta
+      name="description"
+      content="Peter Szarvas, full-stack developer in Martonvásár, Hungary. Independent projects, open-source tools, experience and experiments in self-hosting."
+    />
+    <meta
+      name="theme-color"
+      content="#101416"
+    />
+    <meta
+      property="og:title"
+      content="Peter Szarvas — Full-stack developer"
+    />
+    <meta
+      property="og:description"
+      content="Web applications, open-source tools and experiments in self-hosting."
+    />
+    <link
+      rel="canonical"
+      href="https://peterszarvas.hu/"
+    />
+    <link
+      rel="icon"
+      href="/static/studies/favicon.ico"
+      sizes="16x16 32x32 48x48"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="/static/studies/copperline-32.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="/static/studies/apple-touch-icon.png"
+    />
+    <link
+      rel="stylesheet"
+      href="/static/studies/studies.css"
+    />
+    <link
+      rel="modulepreload"
+      href="/static/studies/studies.js"
+    />
+    <script>
+      document.documentElement.classList.add("scene-loading");
+    </script>
+    <script type="module">
+      try {
+        await import("/static/studies/studies.js");
+      } finally {
+        document.documentElement.classList.remove("scene-loading");
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a
+        class="brand"
+        href="/"
+      >
+        Peter Szarvas
+      </a>
+      <span class="division">/ &nbsp; FULL-STACK DEVELOPER</span>
+      <a
+        class="site-button"
+        href="/resume.pdf"
+      >
+        Résumé
+        <span aria-hidden="true">→</span>
+      </a>
+    </header>
+    <main>
+      <div class="section">
+        <span>
+          <i></i>
+          PORTFOLIO
+        </span>
+        <span>MARTONVÁSÁR &nbsp; / &nbsp; HUNGARY</span>
       </div>
-      <div class="coordinates">
-        <span class="figure-label">FIG. <span id="figure"></span><span class="figure-caption"> / SIMULATION</span></span>
-        <button id="action" type="button"></button>
-        <button id="motion" type="button" aria-label="Pause" title="Pause">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path class="pause" d="M8 4v16m8-16v16"/><path class="play" d="m7 4 13 8-13 8Z"/></svg>
-        </button>
-        <button id="expand" type="button" aria-label="Fullscreen" title="Fullscreen">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path class="enter" d="M1 8V1h7m8 0h7v7M1 16v7h7m8 0h7v-7"/><path class="exit" d="M2 7h5V2m15 5h-5V2M2 17h5v5m15-5h-5v5"/></svg>
-        </button>
-      </div>
-      <div class="field-frame">
-        <div class="field">
-          <canvas id="scene" class="turnable" aria-hidden="true"></canvas>
+      <section
+        class="stage"
+        aria-labelledby="title"
+      >
+        <div
+          class="scene-loader"
+          role="status"
+        >
+          <svg
+            viewBox="0 0 160 96"
+            width="160"
+            height="96"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M8 48h10m124 0h10M80 5v6m0 74v6"
+              stroke="#54615e"
+            />
+            <circle
+              cx="80"
+              cy="48"
+              r="23"
+              stroke="#596460"
+            />
+            <g transform="translate(80 48) rotate(-17) scale(1 .32)">
+              <circle
+                r="55"
+                stroke="currentColor"
+                vector-effect="non-scaling-stroke"
+                opacity=".55"
+              />
+              <g class="orbiter">
+                <circle
+                  cx="55"
+                  r="3"
+                  transform="scale(1 3.125)"
+                  fill="currentColor"
+                />
+              </g>
+            </g>
+            <circle
+              cx="80"
+              cy="48"
+              r="2"
+              fill="currentColor"
+            />
+          </svg>
+          <span>Loading simulation</span>
         </div>
-        <div class="registration" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="coordinates">
+          <span class="figure-label">
+            FIG.
+            <span id="figure"></span>
+            <span class="figure-caption">/ SIMULATION</span>
+          </span>
+          <button
+            id="action"
+            type="button"
+          ></button>
+          <button
+            id="motion"
+            type="button"
+            aria-label="Pause"
+            title="Pause"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+            >
+              <path
+                class="pause"
+                d="M8 4v16m8-16v16"
+              />
+              <path
+                class="play"
+                d="m7 4 13 8-13 8Z"
+              />
+            </svg>
+          </button>
+          <button
+            id="expand"
+            type="button"
+            aria-label="Fullscreen"
+            title="Fullscreen"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+            >
+              <path
+                class="enter"
+                d="M1 8V1h7m8 0h7v7M1 16v7h7m8 0h7v-7"
+              />
+              <path
+                class="exit"
+                d="M2 7h5V2m15 5h-5V2M2 17h5v5m15-5h-5v5"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="field-frame">
+          <div class="field">
+            <canvas
+              id="scene"
+              class="turnable"
+              aria-hidden="true"
+            ></canvas>
+          </div>
+          <div
+            class="registration"
+            aria-hidden="true"
+          >
+            <i></i>
+            <i></i>
+            <i></i>
+            <i></i>
+          </div>
+        </div>
+        <div class="zoom-hud">
+          <div class="zoom-instrument">
+            <label for="zoom">ZOOM</label>
+            <span
+              id="zoom-reading"
+              aria-hidden="true"
+            >
+              1.00×
+            </span>
+            <button
+              id="zoom-reset"
+              type="button"
+              aria-label="Reset zoom to 1×"
+              title="Reset zoom to 1×"
+            >
+              ↺
+            </button>
+          </div>
+          <div class="zoom-scale">
+            <input
+              id="zoom"
+              type="range"
+              aria-label="Scene zoom"
+              min="0.6"
+              max="2.5"
+              step="0.01"
+              value="1"
+            />
+            <span
+              class="zoom-needle"
+              aria-hidden="true"
+            ></span>
+          </div>
+          <div
+            class="zoom-limits"
+            aria-hidden="true"
+          >
+            <span>0.6×</span>
+            <span>2.5×</span>
+          </div>
+        </div>
+        <article>
+          <div
+            class="tag"
+            id="type"
+          >
+            FULL-STACK DEVELOPER
+          </div>
+          <h1 id="title">Peter Szarvas</h1>
+        </article>
+        <div class="status">
+          <span>
+            SYS :
+            <b id="system"></b>
+          </span>
+          <span id="mode"></span>
+        </div>
+      </section>
+      <div class="section library">
+        <span>EXPLORE</span>
+        <span>01 — 05</span>
       </div>
-      <div class="zoom-hud">
-        <div class="zoom-instrument"><label for="zoom">ZOOM</label><span id="zoom-reading" aria-hidden="true">1.00×</span><button id="zoom-reset" type="button" aria-label="Reset zoom to 1×" title="Reset zoom to 1×">↺</button></div>
-        <div class="zoom-scale"><input id="zoom" type="range" aria-label="Scene zoom" min="0.6" max="2.5" step="0.01" value="1"><span class="zoom-needle" aria-hidden="true"></span></div>
-        <div class="zoom-limits" aria-hidden="true"><span>0.6×</span><span>2.5×</span></div>
+      <nav aria-label="Portfolio sections"></nav>
+      <div class="details">
+        <section data-page="event-horizon">{{.about}}</section>
+        <section data-page="gravity">{{.projects}}</section>
+        <section data-page="relay">{{.tools}}</section>
+        <section data-page="echo">{{.experience}}</section>
+        <section data-page="chip">{{.lab}}</section>
       </div>
-      <article><div class="tag" id="type">FULL-STACK DEVELOPER</div><h1 id="title">Peter Szarvas</h1></article>
-      <div class="status"><span>SYS : <b id="system"></b></span><span id="mode"></span></div>
-    </section>
-    <div class="section library"><span>EXPLORE</span><span>01 — 05</span></div>
-    <nav aria-label="Portfolio sections"></nav>
-    <div class="details">
-      <section data-page="event-horizon">
-        {{.about}}
-      </section>
-      <section data-page="gravity">
-        {{.projects}}
-      </section>
-      <section data-page="relay">
-        {{.tools}}
-      </section>
-      <section data-page="echo">
-        {{.experience}}
-      </section>
-      <section data-page="chip">
-        {{.lab}}
-      </section>
-    </div>
-  </main>
-  <footer><a href="mailto:contact@peterszarvas.hu">contact@peterszarvas.hu</a><span><a href="https://github.com/peterszarvas94">GitHub</a> · <a href="https://www.linkedin.com/in/peterszarvas94/">LinkedIn</a> · <a href="https://x.com/peterszarvas94">X</a></span></footer>
-</body>
+    </main>
+    <footer>
+      <a href="mailto:contact@peterszarvas.hu">contact@peterszarvas.hu</a>
+      <span>
+        <a href="https://github.com/peterszarvas94">GitHub</a>
+        ·
+        <a href="https://www.linkedin.com/in/peterszarvas94/">LinkedIn</a>
+        ·
+        <a href="https://x.com/peterszarvas94">X</a>
+      </span>
+    </footer>
+  </body>
 </html>

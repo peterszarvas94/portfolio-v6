@@ -13,7 +13,10 @@
 # The process ID, ports and log are kept in .dev/ in the worktree.
 set -euo pipefail
 
-die() { echo "dev-server: $*" >&2; exit 1; }
+die() {
+  echo "dev-server: $*" >&2
+  exit 1
+}
 
 root="$(git rev-parse --show-toplevel 2>/dev/null)" ||
   die "not in a git worktree: $PWD"
@@ -31,7 +34,10 @@ free_port() { # free_port <from> [<skip>]: the first free port from <from>, othe
 }
 
 running() { [[ -f $pidfile ]] && kill -0 -- "-$(<"$pidfile")" 2>/dev/null; }
-url() { . "$envfile"; echo "http://$host:$DEV_PORT/"; }
+url() {
+  . "$envfile"
+  echo "http://$host:$DEV_PORT/"
+}
 
 cmd_start() {
   if running; then
@@ -56,7 +62,10 @@ cmd_start() {
       echo "Logs: $logfile"
       return 0
     fi
-    running || { tail -n 30 "$logfile" >&2; die "the dev server exited; log above"; }
+    running || {
+      tail -n 30 "$logfile" >&2
+      die "the dev server exited; log above"
+    }
     sleep 0.5
   done
   tail -n 30 "$logfile" >&2
@@ -82,14 +91,23 @@ cmd_stop() {
 }
 
 cmd_status() {
-  if running; then echo "Running: $(url)"; else echo "Not running."; return 1; fi
+  if running; then echo "Running: $(url)"; else
+    echo "Not running."
+    return 1
+  fi
 }
 
 case "${1:-}" in
-  start) cmd_start ;;
-  stop) cmd_stop ;;
-  restart) cmd_stop && cmd_start ;;
-  status) cmd_status ;;
-  logs) [[ -f $logfile ]] || die "no log yet"; exec tail -n 50 -f "$logfile" ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+start) cmd_start ;;
+stop) cmd_stop ;;
+restart) cmd_stop && cmd_start ;;
+status) cmd_status ;;
+logs)
+  [[ -f $logfile ]] || die "no log yet"
+  exec tail -n 50 -f "$logfile"
+  ;;
+*)
+  sed -n '2,13p' "$0"
+  exit 1
+  ;;
 esac
