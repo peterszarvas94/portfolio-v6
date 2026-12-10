@@ -4,6 +4,9 @@ import {
   lens,
   circuit,
   rgbChannels,
+  planets,
+  atlasFocus,
+  atlasZoom,
 } from "./scene-settings.js";
 import { rayGrid } from "./schwarzschild.js";
 
@@ -21,7 +24,7 @@ struct View {
   accent:vec4f,
   center:vec2f, detail:f32, baseCount:u32,
 }
-struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f }
+struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f, atlasPoint:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
 @group(0) @binding(0) var<uniform> v:View;
 @group(0) @binding(1) var<storage,read> seeds:array<Seed>;
@@ -149,6 +152,35 @@ fn atlas(s:Seed)->Dot {
     case 1u: { dot.pos=gravity(g); }
     case 2u: { dot=atlas(s); }
     case 3u: { dot=wave(g,i); }
+    case 5u: {
+      let magnification=pow(${atlasZoom}.,v.state);
+      let pan=vec3f(${atlasFocus.join(",")})*(1.-v.state)*(1.-v.state);
+      if g.y<2. {
+        let pos=s.atlasPoint.xyz*magnification+pan;
+        visibility*=max(0.,1.-v.state/.8);
+        dot=Dot(vec4f(pos,g.w*.3),vec4f(${color(palette.atlasIce)},1));
+        break;
+      }
+      var radius=.31;
+      var orbit=0.; var phase=0.;
+      var isRing=false;
+      let latitude=2.*g.z-1.;
+      let heat=sin(4.*g.x+8.*latitude+.3*v.time)+g.w;
+      if g.y>=4. {
+        let id=min(2u,u32((g.y-4.)/(tau-4.)*3.));
+        let p=array<vec4f,3>(${planets.map((p) => `vec4f(${p.radius},${p.orbit},${p.speed},${p.phase})`).join(",")})[id];
+        radius=p.x; orbit=p.y; phase=p.w+v.time*p.z;
+        isRing=id==${planets.findIndex((p) => p.ringed)}u && i%3u==0u;
+      }
+      let ring=radius*select(sqrt(1.-latitude*latitude),1.55+.37*g.z,isRing);
+      let longitude=g.x+v.time*.12;
+      let x=ring*cos(longitude);
+      let z=ring*sin(longitude);
+      let end=vec3f(orbit*cos(phase)+x,select(radius*latitude,.28*x-.18*z,isRing),orbit*sin(phase)+z);
+      let reveal=select(.12+v.state,(v.state-.18)*1.5,g.y>=4.);
+      visibility*=clamp((reveal-g.w)*8.,0.,1.);
+      dot=Dot(vec4f(end*(magnification/${atlasZoom}.)+pan,g.w*.55+select(.15*heat,0.,g.y>=4.)),vec4f(${color(palette.atlasIce)},1));
+    }
     default: {
       let point=select(s.exploded,s.assembled,v.state>=1.);
       dot.pos=vec4f(mix(s.exploded.xyz,s.assembled.xyz,v.state),g.w*.4);

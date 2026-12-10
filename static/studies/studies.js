@@ -1,5 +1,6 @@
 import {
   horizon,
+  archive,
   schwarzschildRadius,
   gravity,
   globe,
@@ -9,7 +10,7 @@ import {
   chip,
   chipCenter,
 } from "./forms.js";
-import { palette, flight } from "./scene-settings.js";
+import { palette, flight, atlasFocus, atlasZoom } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -69,6 +70,16 @@ const studies = [
     action: ["Assemble", "Separate"],
     modes: ["Exploded", "Assembled"],
   },
+  {
+    slug: "archive",
+    name: "Archive",
+    type: "Star atlas",
+    form: archive,
+    color: palette.atlasIce,
+    pitch: -1,
+    action: ["Star", "Atlas"],
+    modes: ["Star atlas", "Star system"],
+  },
 ];
 let angle = 0,
   pitch = 0,
@@ -101,10 +112,10 @@ let blendFrom = 0,
 let launchTime = 0;
 let recallAt = null;
 
-function actionBlend() {
+function actionBlend(duration = 0.8) {
   const target = Number(alternate);
   if (paused) return target;
-  const progress = Math.min(1, (time - blendStart) / 0.8);
+  const progress = Math.min(1, (time - blendStart) / duration);
   return (
     blendFrom + (target - blendFrom) * progress * progress * (3 - 2 * progress)
   );
@@ -150,11 +161,13 @@ function draw(canvas, index, time, alternate, mini = false) {
     mini || !origin ? 1 : Math.min(1, (time - morphStart) / morphDuration);
   const mix = progress * progress * (3 - 2 * progress);
   const yaw = mini ? 0 : angle;
-  const tilt = mini ? (vortex ? -0.12 : 0) : pitch;
+  const tilt = mini ? (study.pitch ?? (vortex ? -0.12 : 0)) : pitch;
   const state =
-    !mini && (vortex || study.form === waveform || study.form === chip)
-      ? actionBlend()
-      : alternate;
+    !mini && study.form === archive
+      ? actionBlend(1.9)
+      : !mini && (vortex || study.form === waveform || study.form === chip)
+        ? actionBlend()
+        : alternate;
   const formTime = study.form === globe && !mini ? time - launchTime : time;
   const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
   const particleSize = mini ? 1 : 1.9;
@@ -204,6 +217,9 @@ function draw(canvas, index, time, alternate, mini = false) {
     cp = Math.cos(tilt),
     sp = Math.sin(tilt);
   const rs = schwarzschildRadius(state);
+  const atlas = study.form === archive;
+  const magnification = atlas ? atlasZoom ** state : 1;
+  const pan = atlas ? (1 - state) ** 2 : 0;
   for (let i = 0; i < grains.length; i++) {
     // Keep complete groups of four so the secondary lens images and chip edges survive.
     const visibility =
@@ -216,13 +232,18 @@ function draw(canvas, index, time, alternate, mini = false) {
       light = grain[3],
       offset = i * 3;
     const secondary = vortex && i % 4 === 3;
-    const [px, py, pz, shade, tint, airborne] = study.form(
+    let [px, py, pz, shade, tint, airborne, alpha = 1] = study.form(
       secondary ? grains[i - 1] : grain,
       i,
       formTime,
       state,
       recallAt,
     );
+    if (atlas) {
+      px = magnification * px + atlasFocus[0] * pan;
+      py = magnification * py + atlasFocus[1] * pan;
+      pz = magnification * pz + atlasFocus[2] * pan;
+    }
     const depth = pz * cy - px * sy;
     let x = px * cy + pz * sy - center[0];
     let y = py * cp - depth * sp - center[1];
@@ -260,7 +281,7 @@ function draw(canvas, index, time, alternate, mini = false) {
     const sphere = sphereSprite(
       tint ?? (light > 0.91 ? palette.highlight : accent),
     );
-    ctx.globalAlpha = opacity * visibility;
+    ctx.globalAlpha = opacity * visibility * alpha;
     ctx.drawImage(
       sphere,
       x - diameter / 2,
@@ -289,8 +310,9 @@ const pageNames = {
   relay: "open-source",
   echo: "experience",
   chip: "lab",
+  archive: "bookshelf",
 };
-const compactNames = ["About", "Projects", "Tools", "Work", "Lab"];
+const compactNames = ["About", "Projects", "Tools", "Work", "Lab", "Archive"];
 const cards = studies.map((study, i) => {
   const card = document.createElement("a");
   card.href = "/" + pageNames[study.slug];
@@ -312,7 +334,8 @@ function animate(now) {
         recallAt = null;
         controls();
       }
-      if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
+      if (!drag && !(studies[index].form === archive && alternate))
+        angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
     }
     last = now;
     render();
@@ -365,7 +388,7 @@ function select() {
   recallAt = null;
   blendFrom = 0;
   angle = 0;
-  pitch = study.form === horizon ? -0.12 : 0;
+  pitch = study.pitch ?? (study.form === horizon ? -0.12 : 0);
   drag = null;
   document.documentElement.style.setProperty("--accent", study.color);
   $("#type").textContent =
@@ -408,7 +431,10 @@ if (navigator.gpu) {
   }
 }
 $("#action").onclick = () => {
-  if (
+  if (studies[index].form === archive) {
+    blendFrom = actionBlend(1.9);
+    blendStart = time;
+  } else if (
     studies[index].form === horizon ||
     studies[index].form === waveform ||
     studies[index].form === chip

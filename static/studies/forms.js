@@ -1,6 +1,82 @@
-import { palette, flight, lens, circuit } from "./scene-settings.js";
+import {
+  palette,
+  flight,
+  lens,
+  circuit,
+  planets,
+  atlasFocus,
+  atlasZoom,
+} from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
+// A fixed catalogue keeps the same star under the camera on both journeys.
+const atlasClusters = [
+  [-0.98, 0.34, -0.55],
+  [-0.12, -0.15, 0.04],
+  [0.38, 0.46, -0.96],
+  atlasFocus,
+  [-0.49, 0.18, 0.97],
+];
+const atlasStars = Array.from({ length: 55 }, (_, i) => {
+  const cluster = atlasClusters[i % atlasClusters.length];
+  return cluster.map((center, axis) => {
+    const hash = Math.sin(i * 78.233 + axis * 12.9898 + 1) * 43758.5453;
+    const offset = 2 * (hash - Math.floor(hash)) - 1;
+    if (i < 36) return center + 0.34 * offset;
+    return offset * (axis === 1 ? 0.72 : 1.38);
+  });
+});
+export function atlasPoint([a, b, r]) {
+  const star =
+    atlasStars[
+      Math.min(atlasStars.length - 1, Math.floor((b / 2) * atlasStars.length))
+    ];
+  const sizeBias = 0.5 + 0.5 * Math.sin(star[0] * 18 + star[2] * 7);
+  // The smallest stars project to a single dot; larger ones have a spherical surface.
+  const size = sizeBias < 0.25 ? 0 : 0.026 * sizeBias ** 2;
+  const latitude = r * 2 - 1;
+  const ring = size * Math.sqrt(1 - latitude * latitude);
+  return [
+    star[0] + ring * Math.cos(a) - atlasFocus[0],
+    star[1] + size * latitude - atlasFocus[1],
+    star[2] + ring * Math.sin(a) - atlasFocus[2],
+  ];
+}
+export function archive(grain, i, t, progress) {
+  const [a, b, r, light] = grain;
+  // World positions are relative to the selected star. Atlas stars, sun and
+  // planet surfaces have disjoint seeds and never exchange particles.
+  if (b < 2) {
+    const alpha = Math.max(0, 1 - progress / 0.8);
+    return [...atlasPoint(grain), light * 0.3, palette.atlasIce, false, alpha];
+  }
+  const planet =
+    b >= 4 ? planets[Math.floor(((b - 4) / (tau - 4)) * planets.length)] : null;
+  const orbit = planet?.orbit ?? 0;
+  const phase = planet ? planet.phase + t * planet.speed : 0;
+  const latitude = 2 * r - 1;
+  const radius = planet?.radius ?? 0.31;
+  const isRing = planet?.ringed && i % 3 === 0;
+  const ring = isRing
+    ? radius * (1.55 + 0.37 * r)
+    : radius * Math.sqrt(1 - latitude * latitude);
+  const longitude = a + t * 0.12;
+  const x = ring * Math.cos(longitude);
+  const z = ring * Math.sin(longitude);
+  const y = isRing ? 0.28 * x - 0.18 * z : radius * latitude;
+  const heat = Math.sin(4 * a + 8 * latitude + 0.3 * t) + light;
+  const reveal = planet ? (progress - 0.18) * 1.5 : 0.12 + progress;
+  const alpha = Math.max(0, Math.min(1, (reveal - light) * 8));
+  return [
+    (orbit * Math.cos(phase) + x) / atlasZoom,
+    y / atlasZoom,
+    (orbit * Math.sin(phase) + z) / atlasZoom,
+    light * 0.55 + (planet ? 0 : heat * 0.15),
+    palette.atlasIce,
+    false,
+    alpha,
+  ];
+}
 export const schwarzschildRadius = (strength) =>
   lens.radius * (1 + lens.strengthGain * strength);
 
