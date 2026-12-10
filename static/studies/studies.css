@@ -339,10 +339,18 @@ footer {
 }
 .details h2 {
   grid-column: 1;
-  grid-row: 1 / span 4;
   font-size: clamp(28px, 3vw, 46px);
   letter-spacing: -0.05em;
   line-height: 1;
+}
+@media (min-width: 701px) {
+  .details section > h2:only-of-type:first-child {
+    grid-row: 1 / span 4;
+  }
+  .details section > h2:not(:first-child),
+  .details section > h2:not(:first-child) + :not(h2) {
+    margin-block-start: 1.5rem;
+  }
 }
 .details :is(p, ul, ol) {
   max-width: 65ch;

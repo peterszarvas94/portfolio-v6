@@ -46,7 +46,7 @@ func main() {
 		}
 		log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
-			case "/projects", "/projects/", "/open-source", "/open-source/", "/experience", "/experience/", "/lab", "/lab/", "/archive", "/archive/", "/bookshelf", "/bookshelf/":
+			case "/projects", "/projects/", "/open-source", "/open-source/", "/experience", "/experience/", "/lab", "/lab/", "/archive", "/archive/":
 				r.URL.Path = "/"
 			case "/cv", "/cv/", "/cv/index.html", "/static/Szarvas_Peter_resume.pdf":
 				http.Redirect(w, r, "/resume.pdf", http.StatusMovedPermanently)

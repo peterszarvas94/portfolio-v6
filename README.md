@@ -29,7 +29,7 @@ Install the tools in `mise.toml` and Chromium (`chromium` on PATH, or set
 
 Edit the files in `content/` using ordinary Markdown: `#` for the section title,
 `##` for each job or project, an optional italic date, and plain text for the
-description. Edit `content/bookshelf.md` to share books, articles, and podcasts.
+description. Edit `content/archive.md` to share books, articles, and podcasts.
 
 ## Typography and styles
 
@@ -62,8 +62,8 @@ Regenerate them after changing the logo, the name or the intro.
 
 `mise run build` (or `mise run resume-pdf`) renders the experience, projects and
 tools Markdown into a private print layout and prints `public/resume.pdf`. About
-me (`content/about.md`), lab notes, and the bookshelf appear only on the site.
-No generated PDF is committed. Check `pdfinfo public/resume.pdf` after content
+me (`content/about.md`), lab notes, and the Archive appear only on the site. No
+generated PDF is committed. Check `pdfinfo public/resume.pdf` after content
 changes: the résumé should fit on one A4 page. Chromium is only needed at build
 time.
 

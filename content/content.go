@@ -18,7 +18,7 @@ type Sections map[string]template.HTML
 func Load() (Sections, error) {
 	md := goldmark.New()
 	sections := Sections{}
-	for _, name := range []string{"about", "experience", "projects", "tools", "lab", "bookshelf"} {
+	for _, name := range []string{"about", "experience", "projects", "tools", "lab", "archive"} {
 		path := filepath.Join("content", name+".md")
 		source, err := os.ReadFile(path)
 		if err != nil {

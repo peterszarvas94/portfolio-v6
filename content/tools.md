@@ -1,5 +1,8 @@
 # Developer tools
 
+I made these tools based on existing projects, but turned them into
+dependency-free, standalone tools that I and others can use in their projects.
+
 ## [Templucide](https://github.com/peterszarvas94/templucide)
 
 Go CLI to generate typed Lucide icon components.

@@ -356,7 +356,6 @@ function select() {
   beginMorph();
   const url = new URL(location.href);
   let page = url.pathname.replace(/^\/|\/$/g, "");
-  if (page === "bookshelf") page = "archive";
   if (!Object.values(pageNames).includes(page) || !page) {
     const legacy = studies.find((s) => url.hash === "#" + s.slug);
     page = url.searchParams.get("page") ?? pageNames[legacy?.slug] ?? "";
