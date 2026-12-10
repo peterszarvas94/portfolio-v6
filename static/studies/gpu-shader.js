@@ -1,12 +1,18 @@
-import {palette,flight,lens,circuit,rgbChannels} from './scene-settings.js';
-import {rayGrid} from './schwarzschild.js';
+import {
+  palette,
+  flight,
+  lens,
+  circuit,
+  rgbChannels,
+} from "./scene-settings.js";
+import { rayGrid } from "./schwarzschild.js";
 
-function color(hex){
-  return `vec3f(${rgbChannels(hex).join(',')})`;
+function color(hex) {
+  return `vec3f(${rgbChannels(hex).join(",")})`;
 }
 
 // Coordinates match Canvas 2D: positive Y points down, positive depth faces the viewer.
-export const shader=`
+export const shader = `
 const tau=6.28318530718;
 struct View {
   size:vec2f, unit:f32, diameter:f32,
@@ -28,8 +34,8 @@ struct Dot { pos:vec4f, color:vec4f }
 fn lens(radius:f32, sweep:f32, rs:f32)->f32 {
   let step=tau/${rayGrid.angleSteps}.0;
   if sweep<step {return radius*sin(sweep);}
-  let row=min(u32(sweep/step),${rayGrid.angleSteps-1}u);
-  let stride=${rayGrid.impactSteps+1}u;
+  let row=min(u32(sweep/step),${rayGrid.angleSteps - 1}u);
+  let stride=${rayGrid.impactSteps + 1}u;
   let offset=row*stride;
   let weight=clamp(sweep/step-f32(row),0.,1.);
   var lo=0u;

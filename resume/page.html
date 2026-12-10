@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Peter Szarvas — Résumé</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 13mm 18mm;
+    }
+    body {
+      margin: 0;
+      color: #171a19;
+      font:
+        10pt/1.28 Arial,
+        sans-serif;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1pt solid #aba08e;
+      padding-bottom: 6pt;
+    }
+    h1 {
+      font-size: 24pt;
+      margin: 0;
+    }
+    address {
+      font-size: 9pt;
+      font-style: normal;
+    }
+    address a {
+      display: block;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    h2 {
+      font-size: 13pt;
+      margin: 10pt 0 4pt;
+      break-after: avoid;
+    }
+    p {
+      margin: 0;
+    }
+    p + p {
+      margin-top: 3pt;
+    }
+    h3 {
+      font-size: 10pt;
+      margin: 4pt 0 0;
+      break-after: avoid;
+    }
+    h3 + p > em:first-child {
+      display: block;
+      font-size: 9pt;
+    }
+    hr {
+      border: 0;
+      border-top: 0.6pt solid #aba08e;
+      margin: 7pt 0 0;
+    }
+  </style>
+  <header>
+    <h1>Peter Szarvas</h1>
+    <address>
+      Martonvásár, HUN
+      <a href="https://peterszarvas.hu/">peterszarvas.hu</a>
+      <a href="mailto:contact@peterszarvas.hu">contact@peterszarvas.hu</a>
+      <a href="https://github.com/peterszarvas94">github.com/peterszarvas94</a>
+      <a href="https://www.linkedin.com/in/peterszarvas94/">
+        linkedin.com/in/peterszarvas94
+      </a>
+    </address>
+  </header>
+  <main>
+    {{.experience}}
+    <hr />
+    {{.projects}}
+    <hr />
+    {{.tools}}
+  </main>
+</html>
