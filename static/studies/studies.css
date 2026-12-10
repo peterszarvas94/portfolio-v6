@@ -56,7 +56,6 @@ footer,
 .coordinates,
 .tag,
 .status,
-.card-caption small,
 footer,
 button {
   font:
@@ -300,10 +299,10 @@ nav a:is([aria-current], :hover, :focus-visible) {
   font-size: 14px;
   letter-spacing: -0.03em;
 }
-.card-caption small {
+.card-caption::after {
   color: #9ba6a2;
 }
-nav a:is([aria-current], :hover, :focus-visible) .card-caption small {
+nav a:is([aria-current], :hover, :focus-visible) .card-caption::after {
   color: var(--accent);
 }
 footer {
@@ -320,11 +319,23 @@ footer {
 .details section:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
-  gap: 14px 5vw;
+  column-gap: 5vw;
 }
 .details section > * {
   grid-column: 2;
   margin: 0;
+}
+.details section > :not(h2) + * {
+  margin-block-start: 0.75rem;
+}
+.details section > :is(h3, h4, h5, h6) + * {
+  margin-block-start: 0.375rem;
+}
+.details section > :not(h2) + :is(h4, h5, h6) {
+  margin-block-start: 1.25rem;
+}
+.details section > :not(h2) + h3 {
+  margin-block-start: 2rem;
 }
 .details h2 {
   grid-column: 1;
@@ -333,38 +344,40 @@ footer {
   letter-spacing: -0.05em;
   line-height: 1;
 }
-.details p {
-  max-width: 68ch;
+.details :is(p, ul, ol) {
+  max-width: 65ch;
   color: #bac4c3;
-  line-height: 1.55;
+  line-height: 1.6;
+  overflow-wrap: break-word;
 }
 .details h3 {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: -0.02em;
-}
-.details h3 + p > em:first-child {
-  display: block;
-  color: var(--muted);
-  font:
-    italic 12px OpenMono,
-    monospace;
-  margin-bottom: 5px;
 }
 .details a,
 footer a {
   text-decoration-color: var(--accent);
   text-underline-offset: 4px;
 }
+.card-caption::after,
 a[target="_blank"]::after {
+  content: "";
   display: inline-block;
-  content: "\202f↗";
-  content: "\202f↗" / "";
-  font-size: 0.8em;
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("./arrow-up-right.svg") center / contain no-repeat;
+  forced-color-adjust: none;
 }
-.details ul {
-  padding-left: 18px;
-  line-height: 1.8;
+a[target="_blank"]::after {
+  margin-inline-start: 0.4em;
+}
+.details :is(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+.details li + li {
+  margin-block-start: 0.25em;
 }
 footer {
   font-size: 12px;
@@ -377,10 +390,8 @@ footer span {
   .details section:not([hidden]) {
     display: block;
   }
-  .details h2,
-  .details p,
-  .details h3 {
-    margin-bottom: 16px;
+  .details section > h2 {
+    margin-block-end: 1.25rem;
   }
 }
 .compact-name {
@@ -438,7 +449,7 @@ footer span {
     height: clamp(34px, 10vw, 54px);
   }
   .thumb span,
-  .card-caption small,
+  .card-caption::after,
   .full-name {
     display: none;
   }

@@ -76,17 +76,18 @@ build stage runs `go run ./cmd/build`; the final image is `caddy` serving
 
 Routes handled by Caddy:
 
-| Path                                        | Result                                          |
-| ------------------------------------------- | ----------------------------------------------- |
-| `/`, `/studies/`                            | Interactive portfolio                           |
-| `/cv`, `/cv/`, `/cv/index.html`             | 301 to `/resume.pdf`                            |
-| `/resume`, `/resume/`, `/resume/index.html` | 302 to `/resume.pdf`                            |
-| `/resume.pdf`                               | Inline PDF, filename `Peter-Szarvas-resume.pdf` |
-| `/static/Szarvas_Peter_resume.pdf`          | 301 to `/resume.pdf` (the old PDF link)         |
-| `/demo/datastar-tiptap/*`                   | 301 to `https://tiptap.peterszarvas.hu/*`       |
+| Path                                                    | Result                                          |
+| ------------------------------------------------------- | ----------------------------------------------- |
+| `/`, `/projects`, `/open-source`, `/experience`, `/lab` | Client-side portfolio sections                  |
+| `/cv`, `/cv/`, `/cv/index.html`                         | 301 to `/resume.pdf`                            |
+| `/resume`, `/resume/`, `/resume/index.html`             | 302 to `/resume.pdf`                            |
+| `/resume.pdf`                                           | Inline PDF, filename `Peter-Szarvas-resume.pdf` |
+| `/static/Szarvas_Peter_resume.pdf`                      | 301 to `/resume.pdf` (the old PDF link)         |
+| `/demo/datastar-tiptap/*`                               | 301 to `https://tiptap.peterszarvas.hu/*`       |
 
 The build fingerprints the portfolio’s linked assets, including module imports
 and CSS font URLs, before hashing the files that refer to them. Published
-filenames include the first 10 hex characters of their SHA-256. Caddy caches
+filenames include a SHA-256 fingerprint of the build ID and file bytes. Every
+build gets fresh asset URLs, including after a watched source edit. Caddy caches
 those URLs for a year as immutable; HTML, the PDF, and other stable URLs
 revalidate. The local preview server (`-serve`) sends `no-cache`.

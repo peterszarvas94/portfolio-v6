@@ -9,5 +9,5 @@ I also used many operating systems, but finally landed on
 [Omarchy Linux](https://omarchy.org/).
 
 In this new age of AI I am experimenting with new design ideas,
-[open-source](?page=open-source) utility projects any building my own
+[open-source](/open-source) utility projects any building my own
 [SaaS](https://bandcash.app)
