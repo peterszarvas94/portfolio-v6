@@ -77,7 +77,7 @@ const studies = [
     form: archive,
     color: palette.atlasIce,
     pitch: -1,
-    action: ["Open", "Close"],
+    action: ["Connect", "Disconnect"],
     modes: ["Star atlas", "Flow network"],
   },
 ];

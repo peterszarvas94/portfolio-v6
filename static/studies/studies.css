@@ -515,9 +515,16 @@ footer span {
   align-items: stretch;
 }
 .stage[data-full] .coordinates {
-  position: static;
+  position: relative;
+  inset: auto;
   padding: 14px 18px 14px 25px;
   z-index: 1;
+}
+.stage[data-full] #action {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: calc(11ch + 12px);
 }
 .stage[data-full] .field-frame {
   position: relative;
