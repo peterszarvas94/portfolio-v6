@@ -314,7 +314,6 @@ footer {
 .details {
   margin: 32px 0 48px;
   padding-top: 24px;
-  border-top: 1px solid var(--line);
 }
 .details section:not([hidden]) {
   display: grid;
@@ -451,9 +450,11 @@ footer span {
     margin: 16px 0 8px;
   }
   nav {
+    grid-template-columns: repeat(6, minmax(max-content, 1fr));
     gap: 4px;
   }
   .thumb {
+    contain: inline-size;
     height: clamp(34px, 10vw, 54px);
   }
   .thumb span,
@@ -466,7 +467,7 @@ footer span {
   }
   .card-caption {
     justify-content: center;
-    padding: 6px 0;
+    padding: 6px 2px;
     font-size: 12px;
   }
   footer {

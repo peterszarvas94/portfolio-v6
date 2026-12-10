@@ -1,9 +1,9 @@
-# Developer tools
+# Open Source
 
 <!-- web-only -->
 
 I made these tools based on existing projects, but turned them into
-dependency-free, standalone tools that I and others can use in their projects.
+dependency-free, standalone tools.
 
 <!-- /web-only -->
 

@@ -1,5 +1,11 @@
 # Work history
 
+<!-- web-only -->
+
+[Resume / CV](/resume.pdf)
+
+<!-- /web-only -->
+
 ## Full-stack developer @ Eviden / Atos
 
 _2024–present_

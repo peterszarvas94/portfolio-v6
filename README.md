@@ -31,9 +31,10 @@ Edit the files in `content/` using ordinary Markdown: `#` for the section title,
 `##` for each job or project, an optional italic date, and plain text for the
 description. Edit `content/archive.md` to share books, articles, and podcasts.
 
-Experience, projects, and tools appear in both the portfolio and the résumé. To
-keep a passage on the website only, wrap it in these comments. Put each marker
-on its own unindented line, outside the Markdown blocks it surrounds:
+Experience, Projects, and Open Source appear in both the portfolio and the
+résumé. To keep a passage on the website only, wrap it in these comments. Put
+each marker on its own unindented line, outside the Markdown blocks it
+surrounds:
 
 ```md
 <!-- web-only -->
@@ -73,13 +74,13 @@ Regenerate them after changing the logo, the name or the intro.
 ## Résumé PDF
 
 `mise run build` (or `mise run resume-pdf`) renders the experience, projects and
-tools Markdown into a private print layout and prints `public/resume.pdf`. About
-me (`content/about.md`), lab notes, and the Archive appear only on the site. No
-generated PDF is committed. Check `pdfinfo public/resume.pdf` after content
+Open Source Markdown into a private print layout and prints `public/resume.pdf`.
+About (`content/about.md`), lab notes, and the Archive appear only on the site.
+No generated PDF is committed. Check `pdfinfo public/resume.pdf` after content
 changes: the résumé should fit on one A4 page. Chromium is only needed at build
 time.
 
-**Résumé** in the header opens the PDF in the browser’s viewer.
+**Resume / CV** in the header opens the PDF in a new tab.
 
 ## Deploy
 
@@ -89,14 +90,14 @@ build stage runs `go run ./cmd/build`; the final image is `caddy` serving
 
 Routes handled by Caddy:
 
-| Path                                                                | Result                                          |
-| ------------------------------------------------------------------- | ----------------------------------------------- |
-| `/`, `/projects`, `/open-source`, `/experience`, `/lab`, `/archive` | Client-side portfolio sections                  |
-| `/cv`, `/cv/`, `/cv/index.html`                                     | 301 to `/resume.pdf`                            |
-| `/resume`, `/resume/`, `/resume/index.html`                         | 302 to `/resume.pdf`                            |
-| `/resume.pdf`                                                       | Inline PDF, filename `Peter-Szarvas-resume.pdf` |
-| `/static/Szarvas_Peter_resume.pdf`                                  | 301 to `/resume.pdf` (the old PDF link)         |
-| `/demo/datastar-tiptap/*`                                           | 301 to `https://tiptap.peterszarvas.hu/*`       |
+| Path                                                               | Result                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------- |
+| `/`, `/projects`, `/opensource`, `/experience`, `/lab`, `/archive` | Client-side portfolio sections                  |
+| `/cv`, `/cv/`, `/cv/index.html`                                    | 301 to `/resume.pdf`                            |
+| `/resume`, `/resume/`, `/resume/index.html`                        | 302 to `/resume.pdf`                            |
+| `/resume.pdf`                                                      | Inline PDF, filename `Peter-Szarvas-resume.pdf` |
+| `/static/Szarvas_Peter_resume.pdf`                                 | 301 to `/resume.pdf` (the old PDF link)         |
+| `/demo/datastar-tiptap/*`                                          | 301 to `https://tiptap.peterszarvas.hu/*`       |
 
 The build fingerprints the portfolio’s linked assets, including module imports
 and CSS font URLs, before hashing the files that refer to them. Published

@@ -23,7 +23,7 @@ type Pages struct {
 func Load() (Pages, error) {
 	md := goldmark.New()
 	pages := Pages{Site: Sections{}, Resume: Sections{}}
-	for _, name := range []string{"about", "experience", "projects", "tools", "lab", "archive"} {
+	for _, name := range []string{"about", "experience", "projects", "opensource", "lab", "archive"} {
 		path := filepath.Join("content", name+".md")
 		source, err := os.ReadFile(path)
 		if err != nil {

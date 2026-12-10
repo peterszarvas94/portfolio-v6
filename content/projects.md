@@ -1,5 +1,11 @@
 # Independent work
 
+<!-- web-only -->
+
+Some apps I made for friends and clients.
+
+<!-- /web-only -->
+
 ## [Bandcash](https://bandcash.app)
 
 - A payment management SaaS app for music bands

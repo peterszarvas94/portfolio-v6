@@ -196,10 +196,13 @@ fn atlas(s:Seed)->Dot {
     shade-=select(0.,.75,secondary);
   }
   var alpha=visibility;
-  if (dot.color.a<0. && v.morph>=1. && camera<0. && length(xy)<1.) || (v.mini!=0u && g.w<.5) {alpha=0.;}
-  dot.pos=vec4f(xy,shade,1);
-  if v.morph<1. {dot.pos=mix(origins[n].pos,dot.pos,v.morph);}
+  if (dot.color.a<0. && camera<0. && length(xy)<1.) || (v.mini!=0u && g.w<.5) {alpha=0.;}
+  dot.pos=vec4f(xy*v.unit,shade,1);
   dot.color.a=alpha*clamp(.43+.45*dot.pos.z+.23*g.w,.09,1.);
+  if v.morph<1. {
+    dot.pos=mix(origins[n].pos,dot.pos,v.morph);
+    dot.color=mix(origins[n].color,dot.color,v.morph);
+  }
   dots[n]=dot;
 }
 
@@ -210,7 +213,7 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   let corners=array<vec2f,4>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(1,1));
   let uv=corners[vertex];
   let p=particles[i];
-  let pixel=v.size*.5+p.pos.xy*v.unit+uv*v.diameter*.5;
+  let pixel=v.size*.5+p.pos.xy+uv*v.diameter*.5;
   return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,p.color);
 }
 @fragment fn paint(in:Vertex)->@location(0) vec4f {
