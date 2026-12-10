@@ -1,25 +1,25 @@
 # Work history
 
-## Eviden / Atos
+## Full-stack developer @ Eviden / Atos
 
-_2024–present · Full-stack developer_
+_2024–present_
 
 - I build reusable UI components and REST endpoints for a public-sector
-  application in an international team of 10+.
+  application in an international team of 10.
 - _Tech stack:_ React, TypeScript, Material UI, Node.js, NestJS, OpenAPI and
   Vitest.
 
-## Kyndryl
+## Full-stack developer @ Kyndryl
 
-_2022–2024 · Full-stack developer_
+_2022–2024_
 
 - One of two developers building and maintaining an internal lead-tracking
   application
 - _Tech Stack:_ React and JavaScript.
 
-## IBM / Kyndryl
+## System administrator @ IBM / Kyndryl
 
-_2020–2022 · System administrator_
+_2020–2022_
 
 - Deployed and maintained Windows Server across on-premises and Azure
   environments and handled L2 and L3 escalations.
