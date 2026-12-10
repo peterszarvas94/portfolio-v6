@@ -10,7 +10,7 @@ import {
   chip,
   chipCenter,
 } from "./forms.js";
-import { palette, flight, atlasFocus, atlasZoom } from "./scene-settings.js";
+import { palette, flight } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -77,8 +77,8 @@ const studies = [
     form: archive,
     color: palette.atlasIce,
     pitch: -1,
-    action: ["Star", "Atlas"],
-    modes: ["Star atlas", "Star system"],
+    action: ["Open", "Close"],
+    modes: ["Star atlas", "Flow network"],
   },
 ];
 let angle = 0,
@@ -217,9 +217,6 @@ function draw(canvas, index, time, alternate, mini = false) {
     cp = Math.cos(tilt),
     sp = Math.sin(tilt);
   const rs = schwarzschildRadius(state);
-  const atlas = study.form === archive;
-  const magnification = atlas ? atlasZoom ** state : 1;
-  const pan = atlas ? (1 - state) ** 2 : 0;
   for (let i = 0; i < grains.length; i++) {
     // Keep complete groups of four so the secondary lens images and chip edges survive.
     const visibility =
@@ -232,18 +229,13 @@ function draw(canvas, index, time, alternate, mini = false) {
       light = grain[3],
       offset = i * 3;
     const secondary = vortex && i % 4 === 3;
-    let [px, py, pz, shade, tint, airborne, alpha = 1] = study.form(
+    const [px, py, pz, shade, tint, airborne, alpha = 1] = study.form(
       secondary ? grains[i - 1] : grain,
       i,
       formTime,
       state,
       recallAt,
     );
-    if (atlas) {
-      px = magnification * px + atlasFocus[0] * pan;
-      py = magnification * py + atlasFocus[1] * pan;
-      pz = magnification * pz + atlasFocus[2] * pan;
-    }
     const depth = pz * cy - px * sy;
     let x = px * cy + pz * sy - center[0];
     let y = py * cp - depth * sp - center[1];
@@ -310,7 +302,7 @@ const pageNames = {
   relay: "open-source",
   echo: "experience",
   chip: "lab",
-  archive: "bookshelf",
+  archive: "archive",
 };
 const compactNames = ["About", "Projects", "Tools", "Work", "Lab", "Archive"];
 const cards = studies.map((study, i) => {
@@ -334,8 +326,7 @@ function animate(now) {
         recallAt = null;
         controls();
       }
-      if (!drag && !(studies[index].form === archive && alternate))
-        angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
+      if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
     }
     last = now;
     render();
@@ -365,6 +356,7 @@ function select() {
   beginMorph();
   const url = new URL(location.href);
   let page = url.pathname.replace(/^\/|\/$/g, "");
+  if (page === "bookshelf") page = "archive";
   if (!Object.values(pageNames).includes(page) || !page) {
     const legacy = studies.find((s) => url.hash === "#" + s.slug);
     page = url.searchParams.get("page") ?? pageNames[legacy?.slug] ?? "";

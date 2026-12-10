@@ -3,78 +3,73 @@ import {
   flight,
   lens,
   circuit,
-  planets,
-  atlasFocus,
-  atlasZoom,
+  atlasStars,
+  atlasNodes,
+  atlasRoute,
 } from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
-// A fixed catalogue keeps the same star under the camera on both journeys.
-const atlasClusters = [
-  [-0.98, 0.34, -0.55],
-  [-0.12, -0.15, 0.04],
-  [0.38, 0.46, -0.96],
-  atlasFocus,
-  [-0.49, 0.18, 0.97],
-];
-const atlasStars = Array.from({ length: 55 }, (_, i) => {
-  const cluster = atlasClusters[i % atlasClusters.length];
-  return cluster.map((center, axis) => {
-    const hash = Math.sin(i * 78.233 + axis * 12.9898 + 1) * 43758.5453;
-    const offset = 2 * (hash - Math.floor(hash)) - 1;
-    if (i < 36) return center + 0.34 * offset;
-    return offset * (axis === 1 ? 0.72 : 1.38);
+// The same grains form the atlas and the flow network.
+// Each route end owns the grains of the star at that exact position.
+const starEnds = atlasStars.map(({ center }) => {
+  const ends = [];
+  atlasRoute.forEach((node, link) => {
+    if (atlasNodes[node] === center) ends.push(link * 2);
+    if (atlasNodes[atlasRoute[(link + 1) % atlasRoute.length]] === center)
+      ends.push(link * 2 + 1);
   });
+  return ends;
 });
 export function atlasPoint([a, b, r]) {
-  const star =
-    atlasStars[
-      Math.min(atlasStars.length - 1, Math.floor((b / 2) * atlasStars.length))
-    ];
-  const sizeBias = 0.5 + 0.5 * Math.sin(star[0] * 18 + star[2] * 7);
-  // The smallest stars project to a single dot; larger ones have a spherical surface.
-  const size = sizeBias < 0.25 ? 0 : 0.026 * sizeBias ** 2;
+  const id = Math.min(
+    atlasStars.length - 1,
+    Math.floor((b / tau) * atlasStars.length),
+  );
+  const { center: star, radius: size } = atlasStars[id];
+  const ends = starEnds[id];
   const latitude = r * 2 - 1;
   const ring = size * Math.sqrt(1 - latitude * latitude);
   return [
-    star[0] + ring * Math.cos(a) - atlasFocus[0],
-    star[1] + size * latitude - atlasFocus[1],
-    star[2] + ring * Math.sin(a) - atlasFocus[2],
+    star[0] + ring * Math.cos(a),
+    star[1] + size * latitude,
+    star[2] + ring * Math.sin(a),
+    ends[Math.floor((a / tau) * ends.length)] ?? -1,
+  ];
+}
+function flowPoint([a, , r], endCode, t, progress) {
+  const link = Math.floor(endCode / 2);
+  const start = atlasNodes[atlasRoute[link]];
+  const end = atlasNodes[atlasRoute[(link + 1) % atlasRoute.length]];
+  const packet = (Math.floor(r * 3) + ((r * 3) % 1) ** 2) / 3;
+  const phase = (packet + t * 0.64 + link * 0.37) % 1;
+  const along =
+    endCode % 2 ? 1 - (1 - phase) * progress * 0.5 : phase * progress * 0.5;
+  const bow = Math.sin(Math.PI * along);
+  return [
+    start[0] + (end[0] - start[0]) * along,
+    start[1] +
+      (end[1] - start[1]) * along +
+      bow * (0.26 * Math.sin(link * 1.83) + 0.035 * Math.cos(a)),
+    start[2] +
+      (end[2] - start[2]) * along +
+      bow * (0.21 * Math.cos(link * 2.7) + 0.035 * Math.sin(a)),
   ];
 }
 export function archive(grain, i, t, progress) {
-  const [a, b, r, light] = grain;
-  // World positions are relative to the selected star. Atlas stars, sun and
-  // planet surfaces have disjoint seeds and never exchange particles.
-  if (b < 2) {
-    const alpha = Math.max(0, 1 - progress / 0.8);
-    return [...atlasPoint(grain), light * 0.3, palette.atlasIce, false, alpha];
-  }
-  const planet =
-    b >= 4 ? planets[Math.floor(((b - 4) / (tau - 4)) * planets.length)] : null;
-  const orbit = planet?.orbit ?? 0;
-  const phase = planet ? planet.phase + t * planet.speed : 0;
-  const latitude = 2 * r - 1;
-  const radius = planet?.radius ?? 0.31;
-  const isRing = planet?.ringed && i % 3 === 0;
-  const ring = isRing
-    ? radius * (1.55 + 0.37 * r)
-    : radius * Math.sqrt(1 - latitude * latitude);
-  const longitude = a + t * 0.12;
-  const x = ring * Math.cos(longitude);
-  const z = ring * Math.sin(longitude);
-  const y = isRing ? 0.28 * x - 0.18 * z : radius * latitude;
-  const heat = Math.sin(4 * a + 8 * latitude + 0.3 * t) + light;
-  const reveal = planet ? (progress - 0.18) * 1.5 : 0.12 + progress;
-  const alpha = Math.max(0, Math.min(1, (reveal - light) * 8));
+  const from = atlasPoint(grain);
+  if (from[3] < 0 || grain[3] < 0.6 || !progress)
+    return [
+      ...from.slice(0, 3),
+      grain[3] * 0.3,
+      palette.atlasIce,
+      false,
+      1 - progress,
+    ];
+  const path = flowPoint(grain, from[3], t, progress);
   return [
-    (orbit * Math.cos(phase) + x) / atlasZoom,
-    y / atlasZoom,
-    (orbit * Math.sin(phase) + z) / atlasZoom,
-    light * 0.55 + (planet ? 0 : heat * 0.15),
+    ...path.map((value, axis) => from[axis] + (value - from[axis]) * progress),
+    grain[3] * 0.3,
     palette.atlasIce,
-    false,
-    alpha,
   ];
 }
 export const schwarzschildRadius = (strength) =>
