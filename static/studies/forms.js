@@ -1,6 +1,77 @@
-import { palette, flight, lens, circuit } from "./scene-settings.js";
+import {
+  palette,
+  flight,
+  lens,
+  circuit,
+  atlasStars,
+  atlasNodes,
+  atlasRoute,
+} from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
+// The same grains form the atlas and the flow network.
+// Each route end owns the grains of the star at that exact position.
+const starEnds = atlasStars.map(({ center }) => {
+  const ends = [];
+  atlasRoute.forEach((node, link) => {
+    if (atlasNodes[node] === center) ends.push(link * 2);
+    if (atlasNodes[atlasRoute[(link + 1) % atlasRoute.length]] === center)
+      ends.push(link * 2 + 1);
+  });
+  return ends;
+});
+export function atlasPoint([a, b, r]) {
+  const id = Math.min(
+    atlasStars.length - 1,
+    Math.floor((b / tau) * atlasStars.length),
+  );
+  const { center: star, radius: size } = atlasStars[id];
+  const ends = starEnds[id];
+  const latitude = r * 2 - 1;
+  const ring = size * Math.sqrt(1 - latitude * latitude);
+  return [
+    star[0] + ring * Math.cos(a),
+    star[1] + size * latitude,
+    star[2] + ring * Math.sin(a),
+    ends[Math.floor((a / tau) * ends.length)] ?? -1,
+  ];
+}
+function flowPoint([a, , r], endCode, t, progress) {
+  const link = Math.floor(endCode / 2);
+  const start = atlasNodes[atlasRoute[link]];
+  const end = atlasNodes[atlasRoute[(link + 1) % atlasRoute.length]];
+  const packet = (Math.floor(r * 3) + ((r * 3) % 1) ** 2) / 3;
+  const phase = (packet + t * 0.64 + link * 0.37) % 1;
+  const along =
+    endCode % 2 ? 1 - (1 - phase) * progress * 0.5 : phase * progress * 0.5;
+  const bow = Math.sin(Math.PI * along);
+  return [
+    start[0] + (end[0] - start[0]) * along,
+    start[1] +
+      (end[1] - start[1]) * along +
+      bow * (0.26 * Math.sin(link * 1.83) + 0.035 * Math.cos(a)),
+    start[2] +
+      (end[2] - start[2]) * along +
+      bow * (0.21 * Math.cos(link * 2.7) + 0.035 * Math.sin(a)),
+  ];
+}
+export function archive(grain, i, t, progress) {
+  const from = atlasPoint(grain);
+  if (from[3] < 0 || grain[3] < 0.6 || !progress)
+    return [
+      ...from.slice(0, 3),
+      grain[3] * 0.3,
+      palette.atlasIce,
+      false,
+      1 - progress,
+    ];
+  const path = flowPoint(grain, from[3], t, progress);
+  return [
+    ...path.map((value, axis) => from[axis] + (value - from[axis]) * progress),
+    grain[3] * 0.3,
+    palette.atlasIce,
+  ];
+}
 export const schwarzschildRadius = (strength) =>
   lens.radius * (1 + lens.strengthGain * strength);
 

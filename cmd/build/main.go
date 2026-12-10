@@ -46,7 +46,7 @@ func main() {
 		}
 		log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
-			case "/projects", "/projects/", "/open-source", "/open-source/", "/experience", "/experience/", "/lab", "/lab/":
+			case "/projects", "/projects/", "/opensource", "/opensource/", "/experience", "/experience/", "/lab", "/lab/", "/archive", "/archive/":
 				r.URL.Path = "/"
 			case "/cv", "/cv/", "/cv/index.html", "/static/Szarvas_Peter_resume.pdf":
 				http.Redirect(w, r, "/resume.pdf", http.StatusMovedPermanently)
@@ -66,11 +66,11 @@ func main() {
 }
 
 func build() error {
-	sections, err := content.Load()
+	pages, err := content.Load()
 	if err != nil {
 		return err
 	}
-	document, err := resume.Document(sections)
+	document, err := resume.Document(pages.Resume)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func build() error {
 	if err := os.MkdirAll(filepath.Join(outDir, "studies"), 0o755); err != nil {
 		return err
 	}
-	if err := assets.page("static/studies/index.html", sections, "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
+	if err := assets.page("static/studies/index.html", pages.Site, "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
 		return err
 	}
 	return assets.page("static/studies/marks/index.html", nil, "static/studies/marks/index.html")

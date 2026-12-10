@@ -4,6 +4,8 @@ import {
   lens,
   circuit,
   rgbChannels,
+  atlasNodes,
+  atlasRoute,
 } from "./scene-settings.js";
 import { rayGrid } from "./schwarzschild.js";
 
@@ -21,7 +23,7 @@ struct View {
   accent:vec4f,
   center:vec2f, detail:f32, baseCount:u32,
 }
-struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f }
+struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f, atlasPoint:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
 @group(0) @binding(0) var<uniform> v:View;
 @group(0) @binding(1) var<storage,read> seeds:array<Seed>;
@@ -149,6 +151,23 @@ fn atlas(s:Seed)->Dot {
     case 1u: { dot.pos=gravity(g); }
     case 2u: { dot=atlas(s); }
     case 3u: { dot=wave(g,i); }
+    case 5u: {
+      dot=Dot(vec4f(s.atlasPoint.xyz,g.w*.3),vec4f(${color(palette.atlasIce)},1));
+      if s.atlasPoint.w<0. || g.w<.6 {
+        visibility*=1.-v.state;
+        break;
+      }
+      let route=array<vec3f,${atlasRoute.length}>(${atlasRoute.map((id) => `vec3f(${atlasNodes[id].join(",")})`).join(",")});
+      let packet=(floor(g.z*3.)+pow(fract(g.z*3.),2.))/3.;
+      let endCode=u32(s.atlasPoint.w);
+      let link=endCode/2u;
+      let phase=fract(packet+v.time*.64+f32(link)*.37);
+      let along=select(phase*v.state*.5,1.-(1.-phase)*v.state*.5,endCode%2u==1u);
+      let bow=sin(tau*.5*along);
+      let offset=vec3f(0.,.26*sin(f32(link)*1.83)+.035*cos(g.x),.21*cos(f32(link)*2.7)+.035*sin(g.x));
+      let flow=mix(route[link],route[(link+1u)%${atlasRoute.length}u],along)+bow*offset;
+      dot.pos=vec4f(mix(s.atlasPoint.xyz,flow,v.state),g.w*.3);
+    }
     default: {
       let point=select(s.exploded,s.assembled,v.state>=1.);
       dot.pos=vec4f(mix(s.exploded.xyz,s.assembled.xyz,v.state),g.w*.4);
@@ -177,10 +196,13 @@ fn atlas(s:Seed)->Dot {
     shade-=select(0.,.75,secondary);
   }
   var alpha=visibility;
-  if (dot.color.a<0. && v.morph>=1. && camera<0. && length(xy)<1.) || (v.mini!=0u && g.w<.5) {alpha=0.;}
-  dot.pos=vec4f(xy,shade,1);
-  if v.morph<1. {dot.pos=mix(origins[n].pos,dot.pos,v.morph);}
+  if (dot.color.a<0. && camera<0. && length(xy)<1.) || (v.mini!=0u && g.w<.5) {alpha=0.;}
+  dot.pos=vec4f(xy*v.unit,shade,1);
   dot.color.a=alpha*clamp(.43+.45*dot.pos.z+.23*g.w,.09,1.);
+  if v.morph<1. {
+    dot.pos=mix(origins[n].pos,dot.pos,v.morph);
+    dot.color=mix(origins[n].color,dot.color,v.morph);
+  }
   dots[n]=dot;
 }
 
@@ -191,7 +213,7 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   let corners=array<vec2f,4>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(1,1));
   let uv=corners[vertex];
   let p=particles[i];
-  let pixel=v.size*.5+p.pos.xy*v.unit+uv*v.diameter*.5;
+  let pixel=v.size*.5+p.pos.xy+uv*v.diameter*.5;
   return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,p.color);
 }
 @fragment fn paint(in:Vertex)->@location(0) vec4f {

@@ -266,7 +266,7 @@ p {
 }
 nav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 nav a {
@@ -314,7 +314,6 @@ footer {
 .details {
   margin: 32px 0 48px;
   padding-top: 24px;
-  border-top: 1px solid var(--line);
 }
 .details section:not([hidden]) {
   display: grid;
@@ -339,10 +338,18 @@ footer {
 }
 .details h2 {
   grid-column: 1;
-  grid-row: 1 / span 4;
   font-size: clamp(28px, 3vw, 46px);
   letter-spacing: -0.05em;
   line-height: 1;
+}
+@media (min-width: 701px) {
+  .details section > h2:only-of-type:first-child {
+    grid-row: 1 / span 4;
+  }
+  .details section > h2:not(:first-child),
+  .details section > h2:not(:first-child) + :not(h2) {
+    margin-block-start: 1.5rem;
+  }
 }
 .details :is(p, ul, ol) {
   max-width: 65ch;
@@ -443,9 +450,11 @@ footer span {
     margin: 16px 0 8px;
   }
   nav {
+    grid-template-columns: repeat(6, minmax(max-content, 1fr));
     gap: 4px;
   }
   .thumb {
+    contain: inline-size;
     height: clamp(34px, 10vw, 54px);
   }
   .thumb span,
@@ -458,7 +467,7 @@ footer span {
   }
   .card-caption {
     justify-content: center;
-    padding: 6px 0;
+    padding: 6px 2px;
     font-size: 12px;
   }
   footer {
@@ -515,9 +524,16 @@ footer span {
   align-items: stretch;
 }
 .stage[data-full] .coordinates {
-  position: static;
+  position: relative;
+  inset: auto;
   padding: 14px 18px 14px 25px;
   z-index: 1;
+}
+.stage[data-full] #action {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: calc(11ch + 12px);
 }
 .stage[data-full] .field-frame {
   position: relative;

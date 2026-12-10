@@ -1,5 +1,6 @@
 import {
   horizon,
+  archive,
   schwarzschildRadius,
   gravity,
   globe,
@@ -16,7 +17,7 @@ import { setupFullscreen } from "./fullscreen.js";
 for (const link of document.links) {
   if (
     (link.protocol === "https:" || link.protocol === "http:") &&
-    link.origin !== location.origin
+    (link.origin !== location.origin || link.pathname === "/resume.pdf")
   ) {
     link.target = "_blank";
     link.relList.add("noopener");
@@ -26,7 +27,7 @@ for (const link of document.links) {
 const studies = [
   {
     slug: "event-horizon",
-    name: "About me",
+    name: "About",
     type: "Schwarzschild lens",
     form: horizon,
     color: "#c7b9a2",
@@ -44,7 +45,7 @@ const studies = [
   },
   {
     slug: "relay",
-    name: "Open source",
+    name: "Open Source",
     type: "Orbital atlas",
     form: globe,
     color: palette.ocean,
@@ -68,6 +69,16 @@ const studies = [
     color: "#b6e89a",
     action: ["Assemble", "Separate"],
     modes: ["Exploded", "Assembled"],
+  },
+  {
+    slug: "archive",
+    name: "Archive",
+    type: "Star atlas",
+    form: archive,
+    color: palette.atlasIce,
+    pitch: -1,
+    action: ["Connect", "Disconnect"],
+    modes: ["Star atlas", "Flow network"],
   },
 ];
 let angle = 0,
@@ -150,9 +161,13 @@ function draw(canvas, index, time, alternate, mini = false) {
     mini || !origin ? 1 : Math.min(1, (time - morphStart) / morphDuration);
   const mix = progress * progress * (3 - 2 * progress);
   const yaw = mini ? 0 : angle;
-  const tilt = mini ? (vortex ? -0.12 : 0) : pitch;
+  const tilt = mini ? (study.pitch ?? (vortex ? -0.12 : 0)) : pitch;
   const state =
-    !mini && (vortex || study.form === waveform || study.form === chip)
+    !mini &&
+    (vortex ||
+      study.form === waveform ||
+      study.form === chip ||
+      study.form === archive)
       ? actionBlend()
       : alternate;
   const formTime = study.form === globe && !mini ? time - launchTime : time;
@@ -210,13 +225,16 @@ function draw(canvas, index, time, alternate, mini = false) {
       i % 8 < 4
         ? 1
         : Math.min(1, Math.max(0, detail * 2 - grains[i - (i % 4)][1] / tau));
-    if (!visibility) continue;
+    const offset = i * 3;
+    if (!visibility && !(mix < 1 && origin[offset + 2])) {
+      if (!mini) positions[offset + 2] = 0;
+      continue;
+    }
     if (mini && grains[i][3] < 0.5) continue;
     const grain = grains[i],
-      light = grain[3],
-      offset = i * 3;
+      light = grain[3];
     const secondary = vortex && i % 4 === 3;
-    const [px, py, pz, shade, tint, airborne] = study.form(
+    const [px, py, pz, shade, tint, airborne, alpha = 1] = study.form(
       secondary ? grains[i - 1] : grain,
       i,
       formTime,
@@ -245,22 +263,29 @@ function draw(canvas, index, time, alternate, mini = false) {
       y = y * 0.988 - x * 0.155;
       x = screenX;
     }
+    let opacity =
+      airborne && cameraDepth < 0 && x * x + y * y < 1
+        ? 0
+        : Math.min(1, Math.max(0.09, 0.43 + 0.45 * z + 0.23 * light)) *
+          visibility *
+          alpha;
     if (mix < 1) {
-      x = origin[offset] + (x - origin[offset]) * mix;
-      y = origin[offset + 1] + (y - origin[offset + 1]) * mix;
-      z = origin[offset + 2] + (z - origin[offset + 2]) * mix;
+      const startX = origin[offset] / unit;
+      const startY = origin[offset + 1] / unit;
+      x = startX + (x - startX) * mix;
+      y = startY + (y - startY) * mix;
+      opacity = origin[offset + 2] + (opacity - origin[offset + 2]) * mix;
     }
     if (!mini) {
-      positions[offset] = x;
-      positions[offset + 1] = y;
-      positions[offset + 2] = z;
+      positions[offset] = x * unit;
+      positions[offset + 1] = y * unit;
+      positions[offset + 2] = opacity;
     }
-    if (airborne && mix === 1 && cameraDepth < 0 && x * x + y * y < 1) continue;
-    const opacity = Math.min(1, Math.max(0.09, 0.43 + 0.45 * z + 0.23 * light));
+    if (!opacity) continue;
     const sphere = sphereSprite(
       tint ?? (light > 0.91 ? palette.highlight : accent),
     );
-    ctx.globalAlpha = opacity * visibility;
+    ctx.globalAlpha = opacity;
     ctx.drawImage(
       sphere,
       x - diameter / 2,
@@ -286,11 +311,19 @@ let paused = preference.matches;
 const pageNames = {
   "event-horizon": "",
   gravity: "projects",
-  relay: "open-source",
+  relay: "opensource",
   echo: "experience",
   chip: "lab",
+  archive: "archive",
 };
-const compactNames = ["About", "Projects", "Tools", "Work", "Lab"];
+const compactNames = [
+  "About",
+  "Projects",
+  "Open Source",
+  "Work",
+  "Lab",
+  "Archive",
+];
 const cards = studies.map((study, i) => {
   const card = document.createElement("a");
   card.href = "/" + pageNames[study.slug];
@@ -364,8 +397,7 @@ function select() {
   canonical.href = new URL(url.pathname, canonical.href).href;
   recallAt = null;
   blendFrom = 0;
-  angle = 0;
-  pitch = study.form === horizon ? -0.12 : 0;
+  pitch = study.pitch ?? (study.form === horizon ? -0.12 : 0);
   drag = null;
   document.documentElement.style.setProperty("--accent", study.color);
   $("#type").textContent =
@@ -409,6 +441,7 @@ if (navigator.gpu) {
 }
 $("#action").onclick = () => {
   if (
+    studies[index].form === archive ||
     studies[index].form === horizon ||
     studies[index].form === waveform ||
     studies[index].form === chip

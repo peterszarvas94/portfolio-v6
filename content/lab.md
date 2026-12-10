@@ -1,12 +1,16 @@
-# Inside the lab
+<!-- web-only -->
 
-I like taking things apart far enough to understand how they work. My homelab is
-where I build servers, use Linux, and experiment with self-hosting and running
-language models locally.
+# Homelab
 
-## On my bookshelf
+I started self-hosting the some apps I need. Future plan is to also host my own
+AI models, once I have the necessary compute.
 
-- [Hypermedia Systems](https://hypermedia.systems/)
-- [The Grug Brained Developer](https://grugbrain.dev/)
-- [We, Programmers](https://www.oreilly.com/library/view/we-programmers-a/9780135344248/)
-- [Rework](https://basecamp.com/books#rework)
+- [Immich](https://immich.app/) for photos
+- [Nextcloud](https://nextcloud.com/) and
+  [Collabora](https://www.collaboraonline.com/) for documents
+- [OpenCode](https://opencode.ai/) AI server
+- [Forgejo](https://forgejo.org/) for git
+- [Frigate](https://frigate.video/) for cameras
+- [Backrest](https://garethgeorge.github.io/backrest/) for backups
+
+<!-- /web-only -->

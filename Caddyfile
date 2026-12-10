@@ -26,7 +26,7 @@
 
 	header /resume.pdf Content-Disposition `inline; filename="Peter-Szarvas-resume.pdf"`
 
-	@sections path /projects /projects/ /open-source /open-source/ /experience /experience/ /lab /lab/
+	@sections path /projects /projects/ /opensource /opensource/ /experience /experience/ /lab /lab/ /archive /archive/
 	rewrite @sections /index.html
 
 	# Only content-addressed assets can be reused without revalidation.
