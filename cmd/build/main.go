@@ -6,7 +6,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
+	"crypto/rand"
 	"flag"
 	"fmt"
 	"io"
@@ -16,8 +16,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
-	"sync"
 
 	"portfolio/content"
 	"portfolio/resume"
@@ -40,9 +38,7 @@ func main() {
 			port = "8080"
 		}
 		log.Printf("Preview: http://localhost:%s", port)
-		// Revalidate every request, as Caddy does in production, so edits never show stale CSS.
-		// Page requests rebuild first: templ's watch mode hot-reloads text-only template edits
-		// without re-running this command, so the static output would otherwise go stale.
+		// Serve one complete build. The dev watcher reruns this command on source changes.
 		files := http.FileServer(http.Dir(outDir))
 		ln, err := net.Listen("tcp", ":"+port)
 		if err != nil {
@@ -50,6 +46,8 @@ func main() {
 		}
 		log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
+			case "/projects", "/projects/", "/open-source", "/open-source/", "/experience", "/experience/", "/lab", "/lab/":
+				r.URL.Path = "/"
 			case "/cv", "/cv/", "/cv/index.html", "/static/Szarvas_Peter_resume.pdf":
 				http.Redirect(w, r, "/resume.pdf", http.StatusMovedPermanently)
 				return
@@ -59,18 +57,8 @@ func main() {
 			case "/resume.pdf":
 				w.Header().Set("Content-Disposition", `inline; filename="Peter-Szarvas-resume.pdf"`)
 			}
-			page := strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(r.URL.Path, ".html")
-			if page || r.URL.Path == "/resume.pdf" {
-				buildMu.Lock()
-				err := build()
-				buildMu.Unlock()
-				if err != nil {
-					http.Error(w, err.Error(), http.StatusInternalServerError)
-					return
-				}
-			}
-			buildMu.RLock()
-			defer buildMu.RUnlock()
+			// A second-resolution modification date can match two rapid saves.
+			r.Header.Del("If-Modified-Since")
 			w.Header().Set("Cache-Control", "no-cache")
 			files.ServeHTTP(w, r)
 		})))
@@ -86,13 +74,9 @@ func build() error {
 	if err != nil {
 		return err
 	}
-	// Dev page requests rebuild frequently. Reprint only when the PDF input changes.
-	if document != lastDocument {
-		pdf, err := resume.Print(context.Background(), document)
-		if err != nil {
-			return err
-		}
-		lastPDF, lastDocument = pdf, document
+	pdf, err := resume.Print(context.Background(), document)
+	if err != nil {
+		return err
 	}
 	if err := os.RemoveAll(outDir); err != nil {
 		return err
@@ -103,7 +87,7 @@ func build() error {
 
 	// The résumé PDF and the icons clients look for by name live at the site root;
 	// everything else under /static/.
-	if err := os.WriteFile(filepath.Join(outDir, "resume.pdf"), lastPDF, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(outDir, "resume.pdf"), pdf, 0644); err != nil {
 		return err
 	}
 	for _, name := range []string{"favicon.ico", "apple-touch-icon.png"} {
@@ -128,9 +112,7 @@ func build() error {
 		return err
 	}
 
-	// Fingerprint the stylesheet and script: content-hashed names let Caddy cache them
-	// forever, and every change gets a new URL, so a deploy can never serve stale assets.
-	assets := make(assetURLs)
+	assets := assetURLs{buildID: rand.Text(), files: make(map[string]string)}
 	if err := os.MkdirAll(filepath.Join(outDir, "studies"), 0o755); err != nil {
 		return err
 	}
@@ -138,21 +120,6 @@ func build() error {
 		return err
 	}
 	return assets.page("static/studies/marks/index.html", nil, "static/studies/marks/index.html")
-}
-
-// buildMu guards public/: build() replaces it, requests read it.
-var buildMu sync.RWMutex
-var lastDocument string
-var lastPDF []byte
-
-func publishHashed(name string, data []byte) (string, error) {
-	sum := sha256.Sum256(data)
-	ext := filepath.Ext(name)
-	hashed := fmt.Sprintf("%s.%x%s", strings.TrimSuffix(name, ext), sum[:5], ext)
-	if err := os.WriteFile(filepath.Join(outDir, "static", hashed), data, 0o644); err != nil {
-		return "", err
-	}
-	return "/static/" + hashed, nil
 }
 
 func copyFile(src, dst string) error {

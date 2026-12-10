@@ -18,7 +18,7 @@ description = "Live-reload dev server for Markdown, print layout, Go and static 
 # machines. The preview also handles the résumé redirects.
 run = """
 PORT=${DEV_APP_PORT:-7332} templ generate -watch \
-  -watch-pattern '(.+\\.go$)|(.+\\.templ$)|(.+_templ\\.txt$)|(/static/[^/]+(/[^/]+)?$)|(/content/.+[.]md$)|(/resume/page[.]html$)' \
+  -watch-pattern '(.+\\.go$)|(.+\\.templ$)|(.+_templ\\.txt$)|(/go\\.(mod|sum)$)|(/static/.+)|(/content/.+[.]md$)|(/resume/page[.]html$)' \
   -ignore-pattern '(/public/)' \
   -cmd 'go run ./cmd/build -serve' \
   -proxy http://localhost:${DEV_APP_PORT:-7332} \

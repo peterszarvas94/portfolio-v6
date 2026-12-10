@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path"
@@ -16,7 +17,10 @@ import (
 // paths. Match the whole path so external URLs and inline data remain intact.
 var assetRef = regexp.MustCompile(`(["'(])((?:/static/)?[a-zA-Z0-9_./-]+\.(?:css|js|woff2|svg|ico|png))(["')])`)
 
-type assetURLs map[string]string
+type assetURLs struct {
+	buildID string
+	files   map[string]string
+}
 
 func (urls assetURLs) page(source string, sections content.Sections, destinations ...string) error {
 	data, err := urls.rewrite(source)
@@ -68,13 +72,13 @@ func (urls assetURLs) asset(file string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("asset outside static directory: %s", file)
 	}
-	if url, ok := urls[file]; ok {
+	if url, ok := urls.files[file]; ok {
 		if url == "" {
 			return "", fmt.Errorf("cyclic asset reference: %s", file)
 		}
 		return url, nil
 	}
-	urls[file] = ""
+	urls.files[file] = ""
 	var data []byte
 	var err error
 	switch path.Ext(file) {
@@ -86,7 +90,14 @@ func (urls assetURLs) asset(file string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	url, err := publishHashed(name, data)
-	urls[file] = url
-	return url, err
+	hash := sha256.New()
+	hash.Write([]byte(urls.buildID))
+	hash.Write(data)
+	ext := path.Ext(name)
+	hashed := fmt.Sprintf("%s.%x%s", strings.TrimSuffix(name, ext), hash.Sum(nil)[:5], ext)
+	if err := os.WriteFile(path.Join(outDir, "static", hashed), data, 0o644); err != nil {
+		return "", err
+	}
+	urls.files[file] = "/static/" + hashed
+	return urls.files[file], nil
 }

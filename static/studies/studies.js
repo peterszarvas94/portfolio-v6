@@ -293,9 +293,9 @@ const pageNames = {
 const compactNames = ["About", "Projects", "Tools", "Work", "Lab"];
 const cards = studies.map((study, i) => {
   const card = document.createElement("a");
-  const page = pageNames[study.slug];
-  card.href = page ? "/?page=" + page : "/";
-  card.innerHTML = `<div class="thumb"><canvas aria-hidden="true"></canvas><span>${number(i)}</span></div><div class="card-caption"><span class="full-name">${study.name}</span><span class="compact-name">${compactNames[i]}</span><small aria-hidden="true">↗</small></div>`;
+  card.href = "/" + pageNames[study.slug];
+  card.style.setProperty("--accent", study.color);
+  card.innerHTML = `<div class="thumb"><canvas aria-hidden="true"></canvas><span>${number(i)}</span></div><div class="card-caption"><span class="full-name">${study.name}</span><span class="compact-name">${compactNames[i]}</span></div>`;
   $("nav").append(card);
   return card;
 });
@@ -341,14 +341,16 @@ function motion() {
 function select() {
   beginMorph();
   const url = new URL(location.href);
-  const legacy = studies.find((s) => url.hash === "#" + s.slug);
-  if (legacy && !url.searchParams.has("page")) {
-    url.hash = "";
-    if (pageNames[legacy.slug])
-      url.searchParams.set("page", pageNames[legacy.slug]);
-    history.replaceState(null, "", url);
+  let page = url.pathname.replace(/^\/|\/$/g, "");
+  if (!Object.values(pageNames).includes(page) || !page) {
+    const legacy = studies.find((s) => url.hash === "#" + s.slug);
+    page = url.searchParams.get("page") ?? pageNames[legacy?.slug] ?? "";
+    if (!Object.values(pageNames).includes(page)) page = "";
+    url.searchParams.delete("page");
+    if (legacy) url.hash = "";
   }
-  const page = url.searchParams.get("page") || "";
+  url.pathname = "/" + page;
+  if (url.href !== location.href) history.replaceState(history.state, "", url);
   index = Math.max(
     0,
     studies.findIndex((s) => pageNames[s.slug] === page),
@@ -358,6 +360,8 @@ function select() {
   for (const section of document.querySelectorAll("[data-page]"))
     section.hidden = section.dataset.page !== study.slug;
   document.title = `${study.name} — Peter Szarvas`;
+  const canonical = document.querySelector('link[rel="canonical"]');
+  canonical.href = new URL(url.pathname, canonical.href).href;
   recallAt = null;
   blendFrom = 0;
   angle = 0;
@@ -530,14 +534,7 @@ preference.onchange = () => {
   motion();
 };
 history.scrollRestoration = "manual";
-const scenePaths = new Set([
-  "/",
-  "/index.html",
-  "/studies/",
-  "/studies/index.html",
-  "/static/studies/index.html",
-  location.pathname,
-]);
+const scenePaths = new Set(Object.values(pageNames).map((page) => "/" + page));
 document.addEventListener("click", (event) => {
   if (
     event.defaultPrevented ||
@@ -558,7 +555,7 @@ document.addEventListener("click", (event) => {
   const url = new URL(link.href);
   if (
     url.origin !== location.origin ||
-    !scenePaths.has(url.pathname) ||
+    !scenePaths.has(url.pathname.replace(/\/$/, "") || "/") ||
     url.hash
   )
     return;
@@ -577,7 +574,8 @@ addEventListener("popstate", () => {
   const url = new URL(location.href);
   if (
     url.hash ||
-    (url.searchParams.get("page") || "") !== pageNames[studies[index].slug]
+    url.pathname !== "/" + pageNames[studies[index].slug] ||
+    url.searchParams.has("page")
   )
     select();
 });

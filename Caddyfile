@@ -26,6 +26,9 @@
 
 	header /resume.pdf Content-Disposition `inline; filename="Peter-Szarvas-resume.pdf"`
 
+	@sections path /projects /projects/ /open-source /open-source/ /experience /experience/ /lab /lab/
+	rewrite @sections /index.html
+
 	# Only content-addressed assets can be reused without revalidation.
 	@immutable path_regexp ^/static/.+\.[0-9a-f]{10}\.(css|js|woff2|svg|ico|png)$
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
