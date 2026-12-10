@@ -309,17 +309,50 @@ $('#motion').onclick=()=>{paused=!paused;motion()};
 preference.onchange=()=>{paused=preference.matches;motion()};
 history.scrollRestoration='manual';
 function scrollToTop(){window.scrollTo({top:0,left:0,behavior:'instant'})}
-for(const link of [...cards,$('.brand')]){
-  link.addEventListener('click',event=>{
-    if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
-    event.preventDefault();
-    if(link.href!==location.href){
-      history.pushState(null,'',link.href);
-      select();
-    }
-    scrollToTop();
-  });
-}
+const scenePaths = new Set([
+  "/",
+  "/index.html",
+  "/studies/",
+  "/studies/index.html",
+  "/static/studies/index.html",
+  location.pathname,
+]);
+document.addEventListener("click", (event) => {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  const link = event.target.closest("a[href]");
+  if (
+    !link ||
+    link.hasAttribute("download") ||
+    (link.target && link.target !== "_self")
+  )
+    return;
+  const url = new URL(link.href);
+  if (
+    url.origin !== location.origin ||
+    !scenePaths.has(url.pathname) ||
+    url.hash
+  )
+    return;
+  if (
+    [...url.searchParams.keys()].some((key) => key !== "page") ||
+    !Object.values(pageNames).includes(url.searchParams.get("page") || "")
+  )
+    return;
+  event.preventDefault();
+  if (url.href !== location.href) {
+    history.pushState(null, "", url);
+    select();
+  }
+  scrollToTop();
+});
 addEventListener('popstate',()=>{
   const url=new URL(location.href);
   if(url.hash || (url.searchParams.get('page') || '')!==pageNames[studies[index].slug])select();

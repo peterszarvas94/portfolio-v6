@@ -1,11 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path"
 	"regexp"
 	"strings"
+	"text/template"
+
+	"portfolio/content"
 )
 
 // Portfolio HTML attributes, CSS url()s and module imports use literal local
@@ -14,10 +18,21 @@ var assetRef = regexp.MustCompile(`(["'(])((?:/static/)?[a-zA-Z0-9_./-]+\.(?:css
 
 type assetURLs map[string]string
 
-func (urls assetURLs) page(source string, destinations ...string) error {
+func (urls assetURLs) page(source string, sections content.Sections, destinations ...string) error {
 	data, err := urls.rewrite(source)
 	if err != nil {
 		return err
+	}
+	if sections != nil {
+		page, err := template.New(source).Option("missingkey=error").Parse(string(data))
+		if err != nil {
+			return err
+		}
+		var rendered bytes.Buffer
+		if err := page.Execute(&rendered, sections); err != nil {
+			return err
+		}
+		data = rendered.Bytes()
 	}
 	for _, dest := range destinations {
 		if err := os.WriteFile(path.Join(outDir, dest), data, 0o644); err != nil {

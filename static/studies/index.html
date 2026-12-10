@@ -65,42 +65,19 @@
     <nav aria-label="Portfolio sections"></nav>
     <div class="details">
       <section data-page="event-horizon">
-        <h2>Background</h2>
-        <p>I build web applications and the systems they run on. I started in Windows Server administration and now build full-stack software at Eviden / Atos. Outside work, I run a homelab and build independent projects like Bandcash.</p>
-        <p>I like Go or Rails, server-rendered HTML, htmx and Datastar. Plain CSS and JavaScript go a long way. I’ve also worked with React, Next.js and Astro.</p>
-        <a href="/resume.pdf" download="Peter-Szarvas-resume.pdf">Download résumé ↓</a>
+        {{.about}}
       </section>
       <section data-page="gravity">
-        <h2>Independent work</h2>
-        <dl>
-          <dt><a href="https://bandcash.app">Bandcash ↗</a><small>2026–present</small></dt><dd>A payment management SaaS app for music bands. I designed, built and deployed it with Go, templ, Datastar and SQLite.</dd>
-          <dt><a href="https://szarvaspongrac.hu">Szarvas Pongrác ↗</a><small>2025</small></dt><dd>A visual artist’s portfolio, built with Go, templ, Datastar, PocketBase and Tailwind CSS.</dd>
-          <dt><a href="https://szeremletanc.hu">Szeremlei Néptáncegyüttes ↗</a><small>2023</small></dt><dd>A folk dance group’s website, built with Astro and headless WordPress.</dd>
-          <dt><a href="https://pantlikazenekar.hu">Pántlika Zenekar ↗</a><small>2022</small></dt><dd>An Astro website for a folk music band.</dd>
-          <dt><a href="https://wedding.peterszarvas.hu">Wedding invitation ↗</a><small>2022</small></dt><dd>A small website for a big day, made with TypeScript and Vite.</dd>
-        </dl>
+        {{.projects}}
       </section>
       <section data-page="relay">
-        <h2>Developer tools</h2>
-        <dl>
-          <dt><a href="https://github.com/peterszarvas94/templucide">Templucide ↗</a></dt><dd>Go CLI to generate typed Lucide icon components.</dd>
-          <dt><a href="https://vanilia.peterszarvas.hu">Vanilia Editor ↗</a></dt><dd>Dependency-free rich-text editor web component.</dd>
-          <dt><a href="https://tint.peterszarvas.hu">Tint Editor ↗</a></dt><dd>Dependency-free Markdown editor web component.</dd>
-        </dl>
+        {{.tools}}
       </section>
       <section data-page="echo">
-        <h2>Work history</h2>
-        <dl>
-          <dt>Eviden / Atos <small>2024–present · Full-stack developer</small></dt><dd>I build reusable UI components and REST endpoints for a public-sector application in an international team of 10+. React, TypeScript, Material UI, NestJS, OpenAPI and Vitest.</dd>
-          <dt>Kyndryl <small>2022–2024 · Full-stack developer</small></dt><dd>One of two developers building and maintaining an internal lead-tracking application with React and JavaScript.</dd>
-          <dt>IBM / Kyndryl <small>2020–2022 · System administrator</small></dt><dd>Deployed and maintained Windows Server across on-premises and Azure environments and handled L2 and L3 escalations. Earned AZ-900 and AZ-104 (the latter now expired).</dd>
-        </dl>
+        {{.experience}}
       </section>
       <section data-page="chip">
-        <h2>Inside the lab</h2>
-        <p>I like taking things apart far enough to understand how they work. My homelab is where I build servers, use Linux, and experiment with self-hosting and running language models locally.</p>
-        <h3>On my bookshelf</h3>
-        <ul><li><a href="https://hypermedia.systems/">Hypermedia Systems</a></li><li><a href="https://grugbrain.dev/">The Grug Brained Developer</a></li><li><a href="https://www.oreilly.com/library/view/we-programmers-a/9780135344248/">We, Programmers</a></li><li><a href="https://basecamp.com/books#rework">Rework</a></li></ul>
+        {{.lab}}
       </section>
     </div>
   </main>

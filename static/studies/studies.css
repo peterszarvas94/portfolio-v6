@@ -49,10 +49,9 @@ footer{margin:26px 0 22px;border-top:1px solid var(--line);padding-top:14px;font
 .details section:not([hidden]){display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr);gap:14px 5vw}
 .details section>*{grid-column:2;margin:0}
 .details h2{grid-column:1;grid-row:1 / span 4;font-size:clamp(28px,3vw,46px);letter-spacing:-.05em;line-height:1}
-.details p,.details dd{max-width:68ch;color:#bac4c3;line-height:1.55}
-.details dt{font-size:20px;font-weight:600;letter-spacing:-.02em}
-.details dd{margin:5px 0 20px}
-.details small{display:block;color:var(--muted);font:12px OpenMono,monospace;margin-top:5px}
+.details p{max-width:68ch;color:#bac4c3;line-height:1.55}
+.details h3{font-size:20px;font-weight:600;letter-spacing:-.02em}
+.details h3+p>em:first-child{display:block;color:var(--muted);font:italic 12px OpenMono,monospace;margin-bottom:5px}
 .details a,footer a{text-decoration-color:var(--accent);text-underline-offset:4px}
 .details ul{padding-left:18px;line-height:1.8}
 footer{font-size:12px;flex-wrap:wrap}

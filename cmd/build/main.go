@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"flag"
 	"fmt"
@@ -17,6 +18,9 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"portfolio/content"
+	"portfolio/resume"
 )
 
 const outDir = "public"
@@ -56,7 +60,7 @@ func main() {
 				w.Header().Set("Content-Disposition", `inline; filename="Peter-Szarvas-resume.pdf"`)
 			}
 			page := strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(r.URL.Path, ".html")
-			if page {
+			if page || r.URL.Path == "/resume.pdf" {
 				buildMu.Lock()
 				err := build()
 				buildMu.Unlock()
@@ -74,6 +78,22 @@ func main() {
 }
 
 func build() error {
+	sections, err := content.Load()
+	if err != nil {
+		return err
+	}
+	document, err := resume.Document(sections)
+	if err != nil {
+		return err
+	}
+	// Dev page requests rebuild frequently. Reprint only when the PDF input changes.
+	if document != lastDocument {
+		pdf, err := resume.Print(context.Background(), document)
+		if err != nil {
+			return err
+		}
+		lastPDF, lastDocument = pdf, document
+	}
 	if err := os.RemoveAll(outDir); err != nil {
 		return err
 	}
@@ -83,15 +103,15 @@ func build() error {
 
 	// The résumé PDF and the icons clients look for by name live at the site root;
 	// everything else under /static/.
-	if err := copyFile("static/resume.pdf", filepath.Join(outDir, "resume.pdf")); err != nil {
-		return fmt.Errorf("resume.pdf missing; run `mise run resume-pdf`: %w", err)
+	if err := os.WriteFile(filepath.Join(outDir, "resume.pdf"), lastPDF, 0644); err != nil {
+		return err
 	}
 	for _, name := range []string{"favicon.ico", "apple-touch-icon.png"} {
 		if err := copyFile(filepath.Join("static/studies", name), filepath.Join(outDir, name)); err != nil {
 			return fmt.Errorf("portfolio icon %s: %w", name, err)
 		}
 	}
-	err := filepath.WalkDir("static", func(path string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir("static", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -114,14 +134,16 @@ func build() error {
 	if err := os.MkdirAll(filepath.Join(outDir, "studies"), 0o755); err != nil {
 		return err
 	}
-	if err := assets.page("static/studies/index.html", "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
+	if err := assets.page("static/studies/index.html", sections, "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
 		return err
 	}
-	return assets.page("static/studies/marks/index.html", "static/studies/marks/index.html")
+	return assets.page("static/studies/marks/index.html", nil, "static/studies/marks/index.html")
 }
 
 // buildMu guards public/: build() replaces it, requests read it.
 var buildMu sync.RWMutex
+var lastDocument string
+var lastPDF []byte
 
 func publishHashed(name string, data []byte) (string, error) {
 	sum := sha256.Sum256(data)

@@ -1,6 +1,8 @@
 [tools]
 go = "1.25.6"
-"github:a-h/templ" = { version = "0.3.1020", exe = "templ" }
+"go:github.com/a-h/templ/cmd/templ" = "0.3.1020"
+"npm:oxfmt" = "0.82.0"
+"go:mvdan.cc/sh/v3/cmd/shfmt" = "3.12.0"
 
 [tasks.generate]
 run = "templ generate"
@@ -10,13 +12,13 @@ description = "Render the static site into public/"
 run = "go run ./cmd/build"
 
 [tasks.dev]
-description = "Live-reload dev server on $DEV_PORT (default 8080); rebuilds on template, Go or static changes"
+description = "Live-reload dev server for Markdown, print layout, Go and static assets"
 # templ rebuilds and serves public/ on DEV_APP_PORT (default 7332); its proxy on DEV_PORT injects
 # browser reload. Set DEV_BIND=0.0.0.0 (or '[::]' for IPv4 and IPv6) to reach it from other
 # machines. The preview also handles the résumé redirects.
 run = """
 PORT=${DEV_APP_PORT:-7332} templ generate -watch \
-  -watch-pattern '(.+\\.go$)|(.+\\.templ$)|(.+_templ\\.txt$)|(/static/[^/]+(/[^/]+)?$)' \
+  -watch-pattern '(.+\\.go$)|(.+\\.templ$)|(.+_templ\\.txt$)|(/static/[^/]+(/[^/]+)?$)|(/content/.+[.]md$)|(/resume/page[.]html$)' \
   -ignore-pattern '(/public/)' \
   -cmd 'go run ./cmd/build -serve' \
   -proxy http://localhost:${DEV_APP_PORT:-7332} \
@@ -24,15 +26,31 @@ PORT=${DEV_APP_PORT:-7332} templ generate -watch \
 """
 
 [tasks.resume-pdf]
-description = "Regenerate static/resume.pdf with Chromium; commit the result"
-run = "templ generate && go run ./cmd/resumepdf"
+description = "Build public/ including the current résumé PDF"
+run = "go run ./cmd/build"
 
 [tasks.brand]
 description = "Regenerate the logo, icons and link-preview image in static/brand/; commit the result"
 run = "templ generate && go run ./cmd/brand"
 
+[tasks.fmt]
+description = "Format web files, Markdown, TOML, Go, templ and shell scripts"
+run = """
+oxfmt --write '**/*.{js,css,html,md,toml,json}'
+gofmt -w cmd content resume templates
+templ fmt .
+shfmt -i 2 -w scripts/
+"""
+
 [tasks.check]
-run = "templ fmt -fail . && go vet ./..."
+run = """
+oxfmt --check '**/*.{js,css,html,md,toml,json}'
+unformatted=$(gofmt -l cmd content resume templates)
+if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+templ fmt -fail .
+shfmt -i 2 -d scripts/
+go vet ./...
+"""
 
 [tasks.docker]
 description = "Build and run the production image (Caddy) on port 8080"
