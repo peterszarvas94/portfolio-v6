@@ -13,6 +13,16 @@ import { palette, flight } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
 
+for (const link of document.links) {
+  if (
+    (link.protocol === "https:" || link.protocol === "http:") &&
+    link.origin !== location.origin
+  ) {
+    link.target = "_blank";
+    link.relList.add("noopener");
+  }
+}
+
 const studies = [
   {
     slug: "event-horizon",
@@ -441,8 +451,8 @@ function updateZoom(now) {
   zoomFrame = zoom === targetZoom ? 0 : requestAnimationFrame(updateZoom);
 }
 function setZoom(value, immediate = false) {
-  zoomInput.value = value;
-  targetZoom = zoomInput.valueAsNumber;
+  targetZoom = Math.min(maxZoom, Math.max(minZoom, value));
+  zoomInput.value = targetZoom;
   zoomInput.setAttribute("aria-valuetext", targetZoom.toFixed(2) + "×");
   if (immediate || preference.matches) {
     cancelAnimationFrame(zoomFrame);
@@ -455,6 +465,20 @@ function setZoom(value, immediate = false) {
 }
 zoomInput.oninput = () => setZoom(zoomInput.valueAsNumber);
 $("#zoom-reset").onclick = () => setZoom(1);
+scene.addEventListener(
+  "wheel",
+  (event) => {
+    if (!scene.closest("[data-full]") || event.ctrlKey || event.metaKey) return;
+    const mode = event.deltaMode;
+    if (!event.deltaY) return;
+    let delta = event.deltaY;
+    if (mode === WheelEvent.DOM_DELTA_LINE) delta *= 16;
+    if (mode === WheelEvent.DOM_DELTA_PAGE) delta *= scene.clientHeight;
+    event.preventDefault();
+    setZoom(targetZoom * Math.exp(-delta * 0.002));
+  },
+  { passive: false },
+);
 function separation() {
   const [a, b] = pointers.values();
   return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
@@ -506,9 +530,6 @@ preference.onchange = () => {
   motion();
 };
 history.scrollRestoration = "manual";
-function scrollToTop() {
-  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-}
 const scenePaths = new Set([
   "/",
   "/index.html",
@@ -551,7 +572,6 @@ document.addEventListener("click", (event) => {
     history.pushState(null, "", url);
     select();
   }
-  scrollToTop();
 });
 addEventListener("popstate", () => {
   const url = new URL(location.href);
@@ -560,10 +580,6 @@ addEventListener("popstate", () => {
     (url.searchParams.get("page") || "") !== pageNames[studies[index].slug]
   )
     select();
-  scrollToTop();
-});
-addEventListener("pageshow", (event) => {
-  if (event.persisted) scrollToTop();
 });
 document.addEventListener("visibilitychange", motion);
 function redraw() {
@@ -592,4 +608,3 @@ setupFullscreen($(".stage"), (duration) => {
 });
 select();
 motion();
-scrollToTop();

@@ -356,6 +356,12 @@ footer a {
   text-decoration-color: var(--accent);
   text-underline-offset: 4px;
 }
+a[target="_blank"]::after {
+  display: inline-block;
+  content: "\202f↗";
+  content: "\202f↗" / "";
+  font-size: 0.8em;
+}
 .details ul {
   padding-left: 18px;
   line-height: 1.8;
