@@ -1,6 +1,6 @@
 # Apps
 
-## [Bandcash](https://bandcash.app)
+## [Bandcash](https://bandcash.app/?lang=en)
 
 - A payment management SaaS app for music bands
 - _Tech stack:_ Go (echo), templ, Datastar, SQLite
