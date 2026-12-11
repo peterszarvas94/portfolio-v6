@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"portfolio/content"
 	"portfolio/resume"
@@ -52,7 +53,7 @@ func main() {
 				http.Redirect(w, r, dest.RequestURI(), http.StatusMovedPermanently)
 				return
 			case "/projects", "/projects/", "/opensource", "/opensource/", "/experience", "/experience/", "/lab", "/lab/", "/library", "/library/":
-				r.URL.Path = "/"
+				r.URL.Path = strings.TrimSuffix(r.URL.Path, "/") + ".html"
 			case "/cv", "/cv/", "/cv/index.html", "/static/Szarvas_Peter_resume.pdf":
 				http.Redirect(w, r, "/resume.pdf", http.StatusMovedPermanently)
 				return
@@ -121,8 +122,22 @@ func build() error {
 	if err := os.MkdirAll(filepath.Join(outDir, "studies"), 0o755); err != nil {
 		return err
 	}
-	if err := assets.page("static/studies/index.html", pages.Site, "index.html", "studies/index.html", "static/studies/index.html"); err != nil {
-		return err
+	for _, section := range []struct{ slug, title, description string }{
+		{"", "Peter Szarvas — Full-stack developer", "Peter Szarvas, full-stack developer in Martonvásár, Hungary. Independent projects, open source tools, experience and experiments in self-hosting."},
+		{"projects", "Projects — Peter Szarvas", "Explore Peter Szarvas’s independent software projects and web applications."},
+		{"opensource", "Open Source — Peter Szarvas", "Discover the open source tools and projects Peter Szarvas builds and shares."},
+		{"experience", "Experience — Peter Szarvas", "Explore Peter Szarvas’s work experience as a full-stack developer."},
+		{"lab", "Lab — Peter Szarvas", "Inside Peter Szarvas’s homelab: self-hosted services and infrastructure experiments."},
+		{"library", "Library — Peter Szarvas", "Books, articles and a link to Peter Szarvas’s blog, collected in his personal library."},
+	} {
+		data := pageData{pages.Site, section.title, section.description, "https://peterszarvas.hu/" + section.slug}
+		destinations := []string{section.slug + ".html"}
+		if section.slug == "" {
+			destinations = []string{"index.html", "studies/index.html", "static/studies/index.html"}
+		}
+		if err := assets.page("static/studies/index.html", &data, destinations...); err != nil {
+			return err
+		}
 	}
 	return assets.page("static/studies/marks/index.html", nil, "static/studies/marks/index.html")
 }
