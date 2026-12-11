@@ -1,6 +1,6 @@
 import {
   horizon,
-  archive,
+  library,
   gravity,
   globe,
   satellitePoint,
@@ -76,10 +76,10 @@ const studies = [
     modes: ["Exploded", "Assembled"],
   },
   {
-    slug: "archive",
-    name: "Archive",
+    slug: "library",
+    name: "Library",
     type: "Solar nebula",
-    form: archive,
+    form: library,
     color: palette.atlasIce,
     pitch: -0.65,
     action: ["Form", "Disperse"],
@@ -186,7 +186,7 @@ function draw(canvas, index, time, alternate, mini = false) {
       study.form === globe ||
       study.form === waveform ||
       study.form === chip ||
-      study.form === archive)
+      study.form === library)
       ? actionBlend()
       : alternate;
   const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
@@ -355,7 +355,7 @@ const pageNames = {
   relay: "opensource",
   echo: "experience",
   chip: "lab",
-  archive: "archive",
+  library: "library",
 };
 const compactNames = [
   "About",
@@ -363,7 +363,7 @@ const compactNames = [
   "Open Source",
   "Work",
   "Lab",
-  "Archive",
+  "Library",
 ];
 const cards = studies.map((study, i) => {
   const card = document.createElement("a");
@@ -411,8 +411,10 @@ function select() {
   const url = new URL(location.href);
   let page = url.pathname.replace(/^\/|\/$/g, "");
   if (!Object.values(pageNames).includes(page) || !page) {
-    const legacy = studies.find((s) => url.hash === "#" + s.slug);
+    const hash = url.hash === "#archive" ? "#library" : url.hash;
+    const legacy = studies.find((s) => hash === "#" + s.slug);
     page = url.searchParams.get("page") ?? pageNames[legacy?.slug] ?? "";
+    if (page === "archive") page = "library";
     if (!Object.values(pageNames).includes(page)) page = "";
     url.searchParams.delete("page");
     if (legacy) url.hash = "";
@@ -479,7 +481,7 @@ function toggleAction() {
   if (
     studies[index].form === globe ||
     studies[index].form === horizon ||
-    studies[index].form === archive ||
+    studies[index].form === library ||
     studies[index].form === waveform ||
     studies[index].form === chip
   ) {

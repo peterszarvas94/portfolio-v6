@@ -46,7 +46,7 @@ export function solarSeed(grain) {
   solarSeeds.set(grain, seed);
   return seed;
 }
-export function archive(grain, i, t, progress) {
+export function library(grain, i, t, progress) {
   const { cloud, body } = solarSeed(grain);
   const angle =
     body[3] - t * cloud[3] + cloud[2] + (body[2] - cloud[2]) * progress;

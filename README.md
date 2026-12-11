@@ -29,7 +29,7 @@ Install the tools in `mise.toml` and Chromium (`chromium` on PATH, or set
 
 Edit the files in `content/` using ordinary Markdown: `#` for the section title,
 `##` for each job or project, an optional italic date, and plain text for the
-description. Edit `content/archive.md` to share books, articles, and podcasts.
+description. Edit `content/library.md` to share books, articles, and podcasts.
 
 Experience, Projects, and Open Source appear in both the portfolio and the
 résumé. To keep a passage on the website only, wrap it in these comments. Put
@@ -75,7 +75,7 @@ Regenerate them after changing the logo, the name or the intro.
 
 `mise run build` (or `mise run resume-pdf`) renders the experience, projects and
 Open Source Markdown into a private print layout and prints `public/resume.pdf`.
-About (`content/about.md`), lab notes, and the Archive appear only on the site.
+About (`content/about.md`), lab notes, and the Library appear only on the site.
 No generated PDF is committed. Check `pdfinfo public/resume.pdf` after content
 changes: the résumé should fit on one A4 page. Chromium is only needed at build
 time.
@@ -92,7 +92,7 @@ Routes handled by Caddy:
 
 | Path                                                               | Result                                          |
 | ------------------------------------------------------------------ | ----------------------------------------------- |
-| `/`, `/projects`, `/opensource`, `/experience`, `/lab`, `/archive` | Client-side portfolio sections                  |
+| `/`, `/projects`, `/opensource`, `/experience`, `/lab`, `/library` | Client-side portfolio sections                  |
 | `/cv`, `/cv/`, `/cv/index.html`                                    | 301 to `/resume.pdf`                            |
 | `/resume`, `/resume/`, `/resume/index.html`                        | 302 to `/resume.pdf`                            |
 | `/resume.pdf`                                                      | Inline PDF, filename `Peter-Szarvas-resume.pdf` |
