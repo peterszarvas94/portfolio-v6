@@ -3,9 +3,8 @@ import {
   flight,
   lens,
   circuit,
+  solarCoreFraction,
   rgbChannels,
-  atlasNodes,
-  atlasRoute,
 } from "./scene-settings.js";
 import { rayGrid } from "./schwarzschild.js";
 
@@ -23,7 +22,7 @@ struct View {
   accent:vec4f,
   center:vec2f, detail:f32, baseCount:u32,
 }
-struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f, atlasPoint:vec4f }
+struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
 @group(0) @binding(0) var<uniform> v:View;
 @group(0) @binding(1) var<storage,read> seeds:array<Seed>;
@@ -152,21 +151,12 @@ fn atlas(s:Seed)->Dot {
     case 2u: { dot=atlas(s); }
     case 3u: { dot=wave(g,i); }
     case 5u: {
-      dot=Dot(vec4f(s.atlasPoint.xyz,g.w*.3),vec4f(${color(palette.atlasIce)},1));
-      if s.atlasPoint.w<0. || g.w<.6 {
-        visibility*=1.-v.state;
-        break;
-      }
-      let route=array<vec3f,${atlasRoute.length}>(${atlasRoute.map((id) => `vec3f(${atlasNodes[id].join(",")})`).join(",")});
-      let packet=(floor(g.z*3.)+pow(fract(g.z*3.),2.))/3.;
-      let endCode=u32(s.atlasPoint.w);
-      let link=endCode/2u;
-      let phase=fract(packet+v.time*.64+f32(link)*.37);
-      let along=select(phase*v.state*.5,1.-(1.-phase)*v.state*.5,endCode%2u==1u);
-      let bow=sin(tau*.5*along);
-      let offset=vec3f(0.,.26*sin(f32(link)*1.83)+.035*cos(g.x),.21*cos(f32(link)*2.7)+.035*sin(g.x));
-      let flow=mix(route[link],route[(link+1u)%${atlasRoute.length}u],along)+bow*offset;
-      dot.pos=vec4f(mix(s.atlasPoint.xyz,flow,v.state),g.w*.3);
+      let local=mix(s.cloud.xyz,s.body.xyz,v.state);
+      let angle=s.body.w-v.time*s.cloud.w;
+      let cs=cos(angle); let sn=sin(angle);
+      let pos=vec3f(local.x*cs-local.z*sn,local.y,local.x*sn+local.z*cs);
+      if g.w>=${solarCoreFraction} { visibility*=.65+.35*v.state; }
+      dot=Dot(vec4f(pos,g.w*.35),vec4f(${color(palette.atlasIce)},1));
     }
     default: {
       let point=select(s.exploded,s.assembled,v.state>=1.);

@@ -3,73 +3,71 @@ import {
   flight,
   lens,
   circuit,
-  atlasStars,
-  atlasNodes,
-  atlasRoute,
+  solarCoreFraction,
 } from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
-// The same grains form the atlas and the flow network.
-// Each route end owns the grains of the star at that exact position.
-const starEnds = atlasStars.map(({ center }) => {
-  const ends = [];
-  atlasRoute.forEach((node, link) => {
-    if (atlasNodes[node] === center) ends.push(link * 2);
-    if (atlasNodes[atlasRoute[(link + 1) % atlasRoute.length]] === center)
-      ends.push(link * 2 + 1);
-  });
-  return ends;
-});
-export function atlasPoint([a, b, r]) {
-  const id = Math.min(
-    atlasStars.length - 1,
-    Math.floor((b / tau) * atlasStars.length),
-  );
-  const { center: star, radius: size } = atlasStars[id];
-  const ends = starEnds[id];
-  const latitude = r * 2 - 1;
-  const ring = size * Math.sqrt(1 - latitude * latitude);
-  return [
-    star[0] + ring * Math.cos(a),
-    star[1] + size * latitude,
-    star[2] + ring * Math.sin(a),
-    ends[Math.floor((a / tau) * ends.length)] ?? -1,
+const solarBodies = [
+  { orbit: 0, size: 0.3, phase: 0, speed: 0.11 },
+  { orbit: 0.55, size: 0.026, phase: 0.5, speed: 0.76 },
+  { orbit: 1.04, size: 0.094, phase: 2.85, speed: 0.32 },
+  { orbit: 1.5, size: 0.06, phase: 5.3, speed: 0.13 },
+];
+const solarSeeds = new WeakMap();
+export function solarSeed(grain) {
+  if (solarSeeds.has(grain)) return solarSeeds.get(grain);
+  const [a, b, r, light] = grain;
+  const id =
+    light < solarCoreFraction ? 0 : light < 0.73 ? 1 : light < 0.92 ? 2 : 3;
+  const { orbit, size, phase, speed } = solarBodies[id];
+  // In the body's rotating frame the diffuse grain and its final surface point
+  // stay neighbors. Keeping the same orbit through the morph prevents jumps.
+  const distance = orbit + 0.32 * (r - 0.5);
+  const angle = (a - Math.PI) * (0.16 + 0.52 * r);
+  const latitude = 2 * r - 1;
+  const ringed = id === 2 && b < 2.1;
+  const ring = ringed
+    ? size * (1.55 + 0.45 * r)
+    : size * Math.sqrt(1 - latitude * latitude);
+  const x = ring * Math.cos(a),
+    z = ring * Math.sin(a);
+  const body = [
+    orbit + x,
+    ringed ? 0.38 * x - 0.15 * z : size * latitude,
+    z,
+    phase,
   ];
-}
-function flowPoint([a, , r], endCode, t, progress) {
-  const link = Math.floor(endCode / 2);
-  const start = atlasNodes[atlasRoute[link]];
-  const end = atlasNodes[atlasRoute[(link + 1) % atlasRoute.length]];
-  const packet = (Math.floor(r * 3) + ((r * 3) % 1) ** 2) / 3;
-  const phase = (packet + t * 0.64 + link * 0.37) % 1;
-  const along =
-    endCode % 2 ? 1 - (1 - phase) * progress * 0.5 : phase * progress * 0.5;
-  const bow = Math.sin(Math.PI * along);
-  return [
-    start[0] + (end[0] - start[0]) * along,
-    start[1] +
-      (end[1] - start[1]) * along +
-      bow * (0.26 * Math.sin(link * 1.83) + 0.035 * Math.cos(a)),
-    start[2] +
-      (end[2] - start[2]) * along +
-      bow * (0.21 * Math.cos(link * 2.7) + 0.035 * Math.sin(a)),
-  ];
+  const seed = {
+    cloud:
+      id === 0
+        ? [body[0], body[1], body[2], speed]
+        : [
+            distance * Math.cos(angle),
+            (0.045 + 0.16 * r) * Math.sin(3 * b) + 0.04 * Math.sin(2 * angle),
+            distance * Math.sin(angle),
+            speed,
+          ],
+    body,
+  };
+  solarSeeds.set(grain, seed);
+  return seed;
 }
 export function archive(grain, i, t, progress) {
-  const from = atlasPoint(grain);
-  if (from[3] < 0 || grain[3] < 0.6 || !progress)
-    return [
-      ...from.slice(0, 3),
-      grain[3] * 0.3,
-      palette.atlasIce,
-      false,
-      1 - progress,
-    ];
-  const path = flowPoint(grain, from[3], t, progress);
+  const { cloud, body } = solarSeed(grain);
+  const angle = body[3] - t * cloud[3],
+    cs = Math.cos(angle),
+    sn = Math.sin(angle);
+  const x = cloud[0] + (body[0] - cloud[0]) * progress;
+  const y = cloud[1] + (body[1] - cloud[1]) * progress;
+  const z = cloud[2] + (body[2] - cloud[2]) * progress;
   return [
-    ...path.map((value, axis) => from[axis] + (value - from[axis]) * progress),
-    grain[3] * 0.3,
+    x * cs - z * sn,
+    y,
+    x * sn + z * cs,
+    grain[3] * 0.35,
     palette.atlasIce,
+    false,
+    grain[3] < solarCoreFraction ? 1 : 0.65 + 0.35 * progress,
   ];
 }
 export const schwarzschildRadius = (strength) =>
