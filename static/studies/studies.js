@@ -13,6 +13,13 @@ import { palette, flight, lens } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
 
+const versionSelect = document.querySelector("#portfolio-version");
+versionSelect.addEventListener("change", () => {
+  const destination = versionSelect.value;
+  versionSelect.selectedIndex = 0;
+  location.assign(destination);
+});
+
 for (const link of document.links) {
   if (
     (link.protocol === "https:" || link.protocol === "http:") &&
