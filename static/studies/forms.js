@@ -35,10 +35,12 @@ export function solarSeed(grain) {
     Math.atan2(z, orbit + x),
     phase,
   ];
+  // Only the outer dust lifts off the Sun; most grains hold the bright limb.
+  const haloScale = 1 + 0.32 * Math.max(0, 4 * (b / tau) - 3) ** 2;
   const seed = {
     cloud:
       id === 0
-        ? [body[0], body[1], body[2], speed]
+        ? [body[0] * haloScale, body[1] * haloScale, body[2], speed]
         : [
             orbit + 0.32 * (r - 0.5),
             (0.045 + 0.16 * r) * Math.sin(3 * b) + 0.04 * Math.sin(2 * lag),
