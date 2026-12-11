@@ -1,15 +1,11 @@
-# SaaS
+# Apps
 
 ## [Bandcash](https://bandcash.app)
 
 - A payment management SaaS app for music bands
 - _Tech stack:_ Go (echo), templ, Datastar, SQLite
 
-<!-- web-only -->
-
 ---
-
-<!-- /web-only -->
 
 # Client work
 
@@ -27,8 +23,3 @@
 
 - Introduction website for a folk music band.
 - _Tech stack:_ Astro
-
-## [Wedding invitation](https://wedding.peterszarvas.hu)
-
-- A small website for a big day
-- _Tech stack:_ TypeScript, Vite

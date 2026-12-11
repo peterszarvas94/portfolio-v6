@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
@@ -31,12 +32,8 @@ const (
 )
 
 var (
-	colInk    = color.RGBA{0x11, 0x11, 0x11, 0xff} // --ink
-	colMuted  = color.RGBA{0x5c, 0x5c, 0x5c, 0xff} // --muted
-	colPaper  = color.RGBA{0xff, 0xff, 0xff, 0xff} // --paper
-	colCanvas = color.RGBA{0xe8, 0xe7, 0xe3, 0xff} // --canvas
-	colShadow = color.RGBA{0xb8, 0xb7, 0xb2, 0xff} // --shadow
-	colAmber  = color.RGBA{0xff, 0xb7, 0x00, 0xff} // --amber
+	colInk   = color.RGBA{0x11, 0x11, 0x11, 0xff} // --ink
+	colAmber = color.RGBA{0xff, 0xb7, 0x00, 0xff} // --amber
 )
 
 // segment is one outline command of the glyph, in logo units (0–32, Y down).
@@ -209,32 +206,41 @@ func FaviconICO() ([]byte, error) {
 // OGWidth and OGHeight are the Open Graph card's size, the 1.91:1 ratio link previews use.
 const OGWidth, OGHeight = 1200, 630
 
-// OGImage returns the link-preview card: the logo, name, intro and domain on a paper
-// sheet with the site's hard offset shadow.
+// OGImage pairs the portfolio details with a frame captured from the black-hole simulation.
 func OGImage(name, intro, domain string) ([]byte, error) {
 	img := image.NewRGBA(image.Rect(0, 0, OGWidth, OGHeight))
-	box := func(r image.Rectangle, c color.RGBA) {
-		draw.Draw(img, r, image.NewUniform(c), image.Point{}, draw.Src)
+	back := color.RGBA{0x10, 0x14, 0x16, 255}
+	ink := color.RGBA{0xee, 0xef, 0xea, 255}
+	copper := color.RGBA{0xe5, 0x9c, 0x70, 255}
+	draw.Draw(img, img.Bounds(), image.NewUniform(back), image.Point{}, draw.Src)
+	data, err := os.ReadFile("templates/black-hole.png")
+	if err != nil {
+		return nil, err
 	}
-
-	// Canvas, shadow, inked border, paper.
-	box(img.Bounds(), colCanvas)
-	sheet := image.Rect(64, 64, OGWidth-64, OGHeight-64)
-	box(sheet.Add(image.Pt(10, 10)), colShadow)
-	box(sheet, colInk)
-	box(sheet.Inset(3), colPaper)
-
-	const logo = 176
-	lx, ly := sheet.Min.X+96, (OGHeight-logo)/2
-	if err := drawLogo(img, lx, ly, logo); err != nil {
+	layer, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	draw.Draw(img, layer.Bounds().Add(image.Pt(482, 100)), layer, layer.Bounds().Min, draw.Over)
+	logoData, err := os.ReadFile("static/studies/copperline-32.png")
+	if err != nil {
+		return nil, err
+	}
+	logo, err := png.Decode(bytes.NewReader(logoData))
+	if err != nil {
+		return nil, err
+	}
+	draw.Draw(img, logo.Bounds().Add(image.Pt(54, 46)), logo, logo.Bounds().Min, draw.Over)
+	line := image.NewUniform(color.RGBA{0x34, 0x3c, 0x3e, 255})
+	for _, y := range []int{102, 506} {
+		draw.Draw(img, image.Rect(54, y, 1146, y+2), line, image.Point{}, draw.Src)
+	}
+	mono, err := os.ReadFile(fontRegular)
+	if err != nil {
 		return nil, err
 	}
 
-	text := func(path string, size float64, c color.RGBA, x, y int, s string) error {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
+	text := func(data []byte, size float64, c color.RGBA, x, y int, s string) error {
 		f, err := opentype.Parse(data)
 		if err != nil {
 			return err
@@ -249,21 +255,21 @@ func OGImage(name, intro, domain string) ([]byte, error) {
 		return nil
 	}
 
-	// Text column: name on the logo's cap line, domain on its baseline.
-	// Intro and domain at 22px keep the 48-character intro inside the sheet with the same 96px margin as the logo.
-	tx := lx + logo + 56
 	for _, t := range []struct {
-		path  string
+		font  []byte
 		size  float64
 		c     color.RGBA
-		y     int
+		x, y  int
 		value string
 	}{
-		{fontBold, 64, colInk, ly + 62, name},
-		{fontRegular, 22, colInk, ly + 112, intro},
-		{fontRegular, 22, colMuted, ly + logo - 4, domain},
+		{mono, 19, ink, 100, 69, "PORTFOLIO"},
+		{mono, 18, copper, 918, 69, "01 / EVENT HORIZON"},
+		{gobold.TTF, 78, ink, 54, 300, name},
+		{mono, 28, copper, 57, 354, intro},
+		{mono, 22, ink, 54, 569, domain},
+		{mono, 20, copper, 907, 569, "Explore the portfolio"},
 	} {
-		if err := text(t.path, t.size, t.c, tx, t.y, t.value); err != nil {
+		if err := text(t.font, t.size, t.c, t.x, t.y, t.value); err != nil {
 			return nil, err
 		}
 	}

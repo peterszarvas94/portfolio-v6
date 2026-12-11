@@ -63,13 +63,13 @@ path, then draws every format from it.
 `mise run brand` writes the files below to `static/brand/`; they are committed.
 Regenerate them after changing the logo, the name or the intro.
 
-| File                   | Use                                                              |
-| ---------------------- | ---------------------------------------------------------------- |
-| `logo.svg`             | The logo, scalable                                               |
-| `logo.png`             | The logo, 1024×1024                                              |
-| `apple-touch-icon.png` | Résumé icon, 180×180                                             |
-| `favicon.ico`          | Résumé icon, 16, 32 and 48 px                                    |
-| `og.png`               | 1200×630 link preview (`og:image`): logo, name, intro and domain |
+| File                   | Use                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `logo.svg`             | The logo, scalable                                                           |
+| `logo.png`             | The logo, 1024×1024                                                          |
+| `apple-touch-icon.png` | Résumé icon, 180×180                                                         |
+| `favicon.ico`          | Résumé icon, 16, 32 and 48 px                                                |
+| `event-horizon.png`    | 1200×630 link preview (`og:image`): v6 black hole, name, subtitle and domain |
 
 ## Résumé PDF
 
