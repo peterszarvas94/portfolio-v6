@@ -152,9 +152,8 @@ fn atlas(s:Seed)->Dot {
     case 3u: { dot=wave(g,i); }
     case 5u: {
       let local=mix(s.cloud.xyz,s.body.xyz,v.state);
-      let angle=s.body.w-v.time*s.cloud.w;
-      let cs=cos(angle); let sn=sin(angle);
-      let pos=vec3f(local.x*cs-local.z*sn,local.y,local.x*sn+local.z*cs);
+      let angle=s.body.w-v.time*s.cloud.w+local.z;
+      let pos=vec3f(local.x*cos(angle),local.y,local.x*sin(angle));
       if g.w>=${solarCoreFraction} { visibility*=.65+.35*v.state; }
       dot=Dot(vec4f(pos,g.w*.35),vec4f(${color(palette.atlasIce)},1));
     }
