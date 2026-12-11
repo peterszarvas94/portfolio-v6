@@ -123,7 +123,7 @@ func build() error {
 		return err
 	}
 	for _, section := range []struct{ slug, title, description string }{
-		{"", "Peter Szarvas — Full-stack developer", "Peter Szarvas, full-stack developer in Hungary. Explore independent projects, open source tools and self-hosting experiments."},
+		{"", "Peter Szarvas — Full-stack developer", "Explore the portfolio"},
 		{"projects", "Projects — Peter Szarvas", "Explore Peter Szarvas’s independent software projects and web applications."},
 		{"opensource", "Open Source — Peter Szarvas", "Discover the open source tools and projects Peter Szarvas builds and shares."},
 		{"experience", "Experience — Peter Szarvas", "Explore Peter Szarvas’s work experience as a full-stack developer."},
