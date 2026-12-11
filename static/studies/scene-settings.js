@@ -17,10 +17,9 @@ export const palette = {
   chipCurrent: "#c1ffdb",
   ocean: "#66e1d8",
   satellite: "#effffb",
-  launching: "#baf2ed",
   highlight: "#fffae9",
 };
-export const flight = { stagger: 0.6, climb: 1.25, recall: 1.6 };
+export const satellites = { stride: 397 };
 export const lens = {
   radius: 0.14,
   strengthGain: 0.2,

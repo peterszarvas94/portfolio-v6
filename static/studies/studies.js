@@ -3,13 +3,12 @@ import {
   archive,
   gravity,
   globe,
-  prepareSatellites,
-  planLandings,
+  satellitePoint,
   waveform,
   chip,
   chipCenter,
 } from "./forms.js";
-import { palette, flight, lens } from "./scene-settings.js";
+import { palette, satellites, lens } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -104,26 +103,37 @@ const grains = Array.from({ length: 6800 }, () => [
   random(),
   random(),
 ]);
-const crew = prepareSatellites(grains);
+const launchSites = [];
+for (let start = 0; start < grains.length; start += satellites.stride) {
+  const end = Math.min(start + satellites.stride, grains.length);
+  for (let i = start; i < end; i++) {
+    // Choose a land point visible at base detail in both renderers.
+    if (i % 8 < 4 && globe(grains[i], i)[3] > 0) {
+      launchSites.push(i);
+      break;
+    }
+  }
+}
+const satelliteDots = launchSites.length * 8;
 let gpu = null;
 const stars = grains.slice(0, 200);
 const number = (i) => String(i + 1).padStart(2, "0");
-const positions = new Float32Array(grains.length * 3);
+const positions = new Float32Array((grains.length + satelliteDots) * 3);
 let origin = null,
   morphStart = 0,
   morphDuration = 0.8,
   painted = false;
 let blendFrom = 0,
   blendStart = 0;
-let launchTime = 0;
-let recallAt = null;
 // Radial travel stops when weakened. The orbital clock keeps running.
 let inflow = 0;
+let satelliteTime = 0;
 
 function actionBlend() {
   const target = Number(alternate);
   if (paused) return target;
-  const progress = Math.min(1, (time - blendStart) / 0.8);
+  const duration = studies[index].form === globe ? 1.6 : 0.8;
+  const progress = Math.min(1, (time - blendStart) / duration);
   return (
     blendFrom + (target - blendFrom) * progress * progress * (3 - 2 * progress)
   );
@@ -173,12 +183,12 @@ function draw(canvas, index, time, alternate, mini = false) {
   const state =
     !mini &&
     (vortex ||
+      study.form === globe ||
       study.form === waveform ||
       study.form === chip ||
       study.form === archive)
       ? actionBlend()
       : alternate;
-  const formTime = study.form === globe && !mini ? time - launchTime : time;
   const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
   const particleSize = mini ? 1 : 1.9;
   const detail = mini ? 0 : Math.max(0, (zoom - 1) / (maxZoom - 1));
@@ -190,13 +200,12 @@ function draw(canvas, index, time, alternate, mini = false) {
       particleSize,
       detail,
       index,
-      time: formTime,
+      time: study.form === globe ? satelliteTime : time,
       state,
       yaw,
       pitch: tilt,
       mini,
       inflow: mini ? 0 : inflow,
-      recallAt,
       mix,
       center,
     });
@@ -228,10 +237,16 @@ function draw(canvas, index, time, alternate, mini = false) {
     cp = Math.cos(tilt),
     sp = Math.sin(tilt);
   const rs = lens.radius * (1 + lens.strengthGain * state);
-  for (let i = 0; i < grains.length; i++) {
+  const count = grains.length + (mini ? 0 : satelliteDots);
+  for (let i = 0; i < count; i++) {
+    const satellite = i >= grains.length;
+    const seedIndex = satellite
+      ? launchSites[Math.floor((i - grains.length) / 8)]
+      : i;
     // Keep complete groups of four so the secondary lens images and chip edges survive.
-    let visibility =
-      i % 8 < 4
+    let visibility = satellite
+      ? Number(study.form === globe) * Math.min(1, state * 12)
+      : i % 8 < 4
         ? 1
         : Math.min(1, Math.max(0, detail * 2 - grains[i - (i % 4)][1] / tau));
     const offset = i * 3;
@@ -240,16 +255,24 @@ function draw(canvas, index, time, alternate, mini = false) {
       continue;
     }
     if (mini && grains[i][3] < 0.5) continue;
-    const grain = grains[i],
+    const grain = grains[seedIndex],
       light = grain[3];
-    const secondary = vortex && i % 4 === 3;
-    const [px, py, pz, shade, tint, airborne, alpha = 1] = study.form(
-      secondary ? grains[i - 1] : grain,
-      i,
-      formTime,
-      state,
-      vortex ? (mini ? 0 : inflow) : recallAt,
-    );
+    const secondary = !satellite && vortex && i % 4 === 3;
+    const [px, py, pz, shade, tint, airborne, alpha = 1] = satellite
+      ? satellitePoint(
+          grain,
+          globe(grain, seedIndex),
+          i % 8,
+          satelliteTime,
+          state,
+        )
+      : study.form(
+          secondary ? grains[i - 1] : grain,
+          i,
+          time,
+          state,
+          mini ? 0 : inflow,
+        );
     const depth = pz * cy - px * sy;
     let x = px * cy + pz * sy - center[0];
     let y = py * cp - depth * sp - center[1];
@@ -357,14 +380,11 @@ function animate(now) {
   if (gpu || now - last >= 33) {
     if (last) {
       const elapsed = Math.min(now - last, 100) / 1000;
+      if (studies[index].form === globe && alternate && actionBlend() === 1)
+        satelliteTime += elapsed;
       if (studies[index].form === horizon && alternate)
         inflow += (elapsed * actionBlend()) / lens.feedingPeriod;
       time += elapsed;
-      if (recallAt !== null && time - launchTime - recallAt >= flight.recall) {
-        alternate = false;
-        recallAt = null;
-        controls();
-      }
       if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
     }
     last = now;
@@ -375,11 +395,6 @@ function animate(now) {
 function motion() {
   cancelAnimationFrame(frame);
   last = 0;
-  if (paused && recallAt !== null) {
-    alternate = false;
-    recallAt = null;
-    controls();
-  }
   if (paused) {
     origin = null;
     blendFrom = Number(alternate);
@@ -416,7 +431,6 @@ function select() {
   document.title = `${study.name} — Peter Szarvas`;
   const canonical = document.querySelector('link[rel="canonical"]');
   canonical.href = new URL(url.pathname, canonical.href).href;
-  recallAt = null;
   blendFrom = 0;
   pitch = study.pitch ?? (study.form === horizon ? -0.12 : 0);
   drag = null;
@@ -434,15 +448,12 @@ function select() {
 }
 function controls() {
   const study = studies[index];
-  const landing = recallAt !== null;
   document.querySelectorAll("#scene-mode input").forEach((input, i) => {
     input.nextElementSibling.textContent = study.action[i];
-    input.checked = (input.value === "alternate") === (alternate && !landing);
-    input.disabled = landing;
+    input.checked = (input.value === "alternate") === alternate;
   });
   $("#mode").textContent =
     "MODE / " + study.modes[Number(alternate)].toUpperCase();
-  if (landing) $("#mode").textContent = "MODE / LANDING";
   render();
 }
 function beginMorph(duration = 0.8) {
@@ -459,30 +470,23 @@ function beginMorph(duration = 0.8) {
 if (navigator.gpu) {
   try {
     const { createRenderer } = await import("./gpu.js");
-    gpu = await createRenderer(grains, crew, studies, fallback);
+    gpu = await createRenderer(grains, launchSites, studies, fallback);
   } catch (error) {
     console.warn("WebGPU initialization failed:", error);
   }
 }
 function toggleAction() {
   if (
+    studies[index].form === globe ||
     studies[index].form === horizon ||
     studies[index].form === archive ||
     studies[index].form === waveform ||
     studies[index].form === chip
   ) {
     blendFrom = actionBlend();
+    if (studies[index].form === globe && blendFrom === 0) satelliteTime = 0;
     if (studies[index].form === horizon && blendFrom === 0) inflow = 0;
     blendStart = time;
-  } else if (studies[index].form === globe) {
-    if (alternate && !paused) {
-      recallAt = time - launchTime;
-      const landings = planLandings(grains, recallAt);
-      gpu?.setLandings(landings);
-      controls();
-      return;
-    }
-    launchTime = time - (paused ? 4 : 0);
   } else beginMorph();
   alternate = !alternate;
   if (paused) blendFrom = Number(alternate);

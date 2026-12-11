@@ -1,6 +1,5 @@
 import {
   palette,
-  flight,
   lens,
   circuit,
   solarCoreFraction,
@@ -18,19 +17,18 @@ const tau=6.28318530718;
 struct View {
   size:vec2f, unit:f32, diameter:f32,
   time:f32, state:f32, yaw:f32, pitch:f32,
-  scene:u32, mini:u32, recall:f32, morph:f32,
+  scene:u32, mini:u32, satelliteDots:u32, morph:f32,
   accent:vec4f,
   center:vec2f, detail:f32, baseCount:u32,
   inflow:f32,
 }
-struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
+struct Seed { grain:vec4f, home:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
 @group(0) @binding(0) var<uniform> v:View;
 @group(0) @binding(1) var<storage,read> seeds:array<Seed>;
 @group(0) @binding(2) var<storage,read> rays:array<f32>;
 @group(0) @binding(3) var<storage,read> origins:array<Dot>;
 @group(0) @binding(4) var<storage,read_write> dots:array<Dot>;
-@group(0) @binding(6) var<storage,read> destinations:array<u32>;
 
 
 fn lens(radius:f32, sweep:f32, rs:f32)->f32 {
@@ -111,37 +109,17 @@ fn wave(g:vec4f,i:u32)->Dot {
   return Dot(vec4f(.97*x+.24*z,.34*d-.94*h,.94*d+.34*h,-.38+1.45*(h+.5)),vec4f(color,1));
 }
 
-fn atlas(s:Seed)->Dot {
-  let white=${color(palette.satellite)};
-  var dot=Dot(s.home,vec4f(select(v.accent.rgb,white,s.home.w>0.),1));
-  if v.state==0. || s.crew.x<0. {return dot;}
-  let delay=s.crew.y;
-  let age=max(0.,select(v.recall,v.time,v.recall<0.)-${flight.stagger}*delay);
-  let climb=smoothstep(0.,${flight.climb},age);
-  let descent=select(smoothstep(0.,${flight.recall},v.time-v.recall),0.,v.recall<0.);
-  let lift=climb;
-  if lift<=0. {return dot;}
-  let site=s.site.xyz;
-  let radius=1.+(.22+.12*s.crew.z)*lift;
-  let angle=age*(.19+.08*delay)*climb;
+fn satellite(s:Seed, corner:u32)->Dot {
+  let site=s.home.xyz;
+  let radius=1.+(.22+.12*s.grain.w)*v.state;
+  let angle=v.time*(.19+.08*s.grain.z);
   let east=vec3f(site.z,0,-site.x)/max(length(site.xz),1e-6);
   let orbit=site*cos(angle)+east*sin(angle)*length(site);
-  let corner=u32(s.crew.x);
-  let sides=.034*lift*vec3f(select(-1.,1.,(corner&1u)!=0u),select(-1.,1.,(corner&2u)!=0u),select(-1.,1.,(corner&4u)!=0u));
-  let spin=.55+delay+select(v.recall,v.time,v.recall<0.)*.22;
+  let sides=.034*v.state*vec3f(select(-1.,1.,(corner&1u)!=0u),select(-1.,1.,(corner&2u)!=0u),select(-1.,1.,(corner&4u)!=0u));
+  let spin=.55+s.grain.z+v.time*.22;
   let d=sides.z*cos(spin)-sides.x*sin(spin);
   let cube=vec3f(sides.x*cos(spin)+sides.z*sin(spin),sides.y*.91-d*.41,d*.91+sides.y*.41);
-  dot.pos=vec4f(radius*orbit+(s.home.xyz-site)*(1.-lift)+cube,mix(s.home.w,1.4,lift));
-  if descent>0. {
-    let end=seeds[destinations[u32(s.crew.w)]].home;
-    if descent>=1. {return Dot(end,vec4f(white,1));}
-    let direction=mix(normalize(dot.pos.xyz),normalize(end.xyz),descent);
-    let altitude=mix(length(dot.pos.xyz),length(end.xyz),descent);
-    dot.pos=vec4f(direction/max(length(direction),1e-8)*altitude,mix(dot.pos.w,end.w,descent));
-  }
-  // The negative alpha flags satellites for far-side occlusion after projection.
-  dot.color=vec4f(select(white,${color(palette.launching)},climb<1. || descent>0.),-1);
-  return dot;
+  return Dot(vec4f(radius*orbit+cube,1.4),vec4f(${color(palette.satellite)},-1));
 }
 
 @compute @workgroup_size(64) fn simulate(@builtin(global_invocation_id) id:vec3u) {
@@ -150,8 +128,13 @@ fn atlas(s:Seed)->Dot {
   // Keep three groups of four per sixteen seeds; thumbnails keep every other group.
   var i=select(n/12u*16u+n%12u,n/4u*8u+n%4u,v.mini!=0u);
   var visibility=1.;
-  if n>=v.baseCount {
-    let extra=n-v.baseCount;
+  // Dedicated satellite slots sit between the base and zoom-detail dots.
+  let isSatellite=n>=v.baseCount && n<v.baseCount+v.satelliteDots;
+  if isSatellite {
+    i=arrayLength(&seeds)-v.satelliteDots/8u+(n-v.baseCount)/8u;
+    visibility=select(0.,min(1.,v.state*12.),v.scene==2u);
+  } else if n>=v.baseCount+v.satelliteDots {
+    let extra=n-v.baseCount-v.satelliteDots;
     i=extra/4u*16u+12u+extra%4u;
     visibility=clamp(v.detail*2.-seeds[i-i%4u].grain.y/tau,0.,1.);
   }
@@ -163,7 +146,10 @@ fn atlas(s:Seed)->Dot {
   switch v.scene {
     case 0u: { dot=horizon(seeds[i-u32(secondary)].grain); }
     case 1u: { dot.pos=gravity(g); }
-    case 2u: { dot=atlas(s); }
+    case 2u: {
+      if isSatellite {dot=satellite(s,(n-v.baseCount)%8u);}
+      else {dot=Dot(s.home,vec4f(select(v.accent.rgb,${color(palette.satellite)},s.home.w>0.),1));}
+    }
     case 3u: { dot=wave(g,i); }
     case 5u: {
       let local=mix(s.cloud.xyz,s.body.xyz,v.state);

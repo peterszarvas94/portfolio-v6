@@ -17,6 +17,6 @@
 
 # Blog
 
-coming soon...
+[coming soon...](https://blog.peterszarvas.hu)
 
 <!-- /web-only -->

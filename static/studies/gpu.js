@@ -3,7 +3,7 @@ import { paths } from "./schwarzschild.js";
 import { shader } from "./gpu-shader.js";
 import { rgbChannels } from "./scene-settings.js";
 
-export async function createRenderer(grains, crew, studies, onFailure) {
+export async function createRenderer(grains, launchSites, studies, onFailure) {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) return null;
   const device = await adapter.requestDevice();
@@ -43,45 +43,28 @@ export async function createRenderer(grains, crew, studies, onFailure) {
       buffer.unmap();
       return buffer;
     }
-    // Coastlines, satellite crews and circuit traces are baked once; animation is WGSL.
-    const data = new Float32Array(grains.length * 32);
+    // Coastlines and circuit traces are baked once; animation is WGSL.
+    const satelliteDots = launchSites.length * 8;
+    const data = new Float32Array((grains.length + launchSites.length) * 24);
     grains.forEach((g, i) => {
-      const offset = i * 32,
-        satellite = crew[i];
+      const offset = i * 24;
       data.set(g, offset);
-      data.set(globe(g, i, 0, false).slice(0, 4), offset + 4);
-      if (satellite)
-        data.set(
-          globe(grains[satellite.site], satellite.site, 0, false).slice(0, 3),
-          offset + 8,
-        );
-      data.set(
-        satellite
-          ? [
-              satellite.corner,
-              satellite.delay,
-              satellite.brightness,
-              satellite.route,
-            ]
-          : [-1, 0, 0, 0],
-        offset + 12,
-      );
-      data.set(chipPoint(g, i, false), offset + 16);
-      data.set(chipPoint(g, i, true), offset + 20);
+      data.set(globe(g, i).slice(0, 4), offset + 4);
+      data.set(chipPoint(g, i, false), offset + 8);
+      data.set(chipPoint(g, i, true), offset + 12);
       const { cloud, body } = solarSeed(g);
-      data.set(cloud, offset + 24);
-      data.set(body, offset + 28);
+      data.set(cloud, offset + 16);
+      data.set(body, offset + 20);
+    });
+    launchSites.forEach((site, i) => {
+      data.copyWithin((grains.length + i) * 24, site * 24, (site + 1) * 24);
     });
     const seeds = upload(data),
       rays = upload(paths);
-    const destinations = device.createBuffer({
-      size: crew.filter(Boolean).length * 4,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
     const bytesPerDot = 32;
     const baseCount = (grains.length * 3) / 4;
     const origins = device.createBuffer({
-      size: grains.length * bytesPerDot,
+      size: (grains.length + satelliteDots) * bytesPerDot,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     const values = new Float32Array(24),
@@ -114,7 +97,6 @@ export async function createRenderer(grains, crew, studies, onFailure) {
           [2, rays],
           [3, origins],
           [4, dots],
-          [6, destinations],
         ]),
         rendering: group(sprites, [
           [0, uniforms],
@@ -122,7 +104,7 @@ export async function createRenderer(grains, crew, studies, onFailure) {
         ]),
       };
     }
-    const main = stream(grains.length),
+    const main = stream(grains.length + satelliteDots),
       thumbnails = stream(grains.length / 2),
       background = group(sky, [[0, uniforms]]);
     const contexts = new Map();
@@ -139,9 +121,6 @@ export async function createRenderer(grains, crew, studies, onFailure) {
       fail(event.error.message),
     );
     return {
-      setLandings(indices) {
-        device.queue.writeBuffer(destinations, 0, indices);
-      },
       snapshot() {
         const encoder = device.createCommandEncoder();
         encoder.copyBufferToBuffer(main.dots, 0, origins, 0, main.dots.size);
@@ -161,7 +140,6 @@ export async function createRenderer(grains, crew, studies, onFailure) {
           yaw,
           pitch,
           mini,
-          recallAt,
           inflow,
           mix,
           center,
@@ -178,7 +156,7 @@ export async function createRenderer(grains, crew, studies, onFailure) {
           values.set([w, h, unit, particleSize, time, state, yaw, pitch]);
           integers[8] = index;
           integers[9] = Number(mini);
-          values[10] = recallAt ?? -1;
+          integers[10] = satelliteDots;
           values[11] = mix;
           values.set(colors[index], 12);
           values.set(center, 16);
@@ -190,7 +168,8 @@ export async function createRenderer(grains, crew, studies, onFailure) {
           const simulation = encoder.beginComputePass();
           simulation.setPipeline(compute);
           simulation.setBindGroup(0, stream.simulation);
-          const count = mini || detail > 0 ? stream.count : baseCount;
+          const count =
+            mini || detail > 0 ? stream.count : baseCount + satelliteDots;
           simulation.dispatchWorkgroups(Math.ceil(count / 64));
           simulation.end();
           const view = contexts.get(canvas).getCurrentTexture().createView();
