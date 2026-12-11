@@ -84,7 +84,7 @@ export async function createRenderer(grains, crew, studies, onFailure) {
       size: grains.length * bytesPerDot,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
-    const values = new Float32Array(20),
+    const values = new Float32Array(24),
       integers = new Uint32Array(values.buffer);
     const uniforms = device.createBuffer({
       size: values.byteLength,
@@ -162,6 +162,7 @@ export async function createRenderer(grains, crew, studies, onFailure) {
           pitch,
           mini,
           recallAt,
+          inflow,
           mix,
           center,
         },
@@ -183,6 +184,7 @@ export async function createRenderer(grains, crew, studies, onFailure) {
           values.set(center, 16);
           values[18] = detail;
           integers[19] = baseCount;
+          values[20] = inflow;
           device.queue.writeBuffer(uniforms, 0, values);
           const encoder = device.createCommandEncoder();
           const simulation = encoder.beginComputePass();

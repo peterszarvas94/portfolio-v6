@@ -21,7 +21,12 @@ export const palette = {
   highlight: "#fffae9",
 };
 export const flight = { stagger: 0.6, climb: 1.25, recall: 1.6 };
-export const lens = { radius: 0.14, strengthGain: 0.2, diskContraction: 0.25 };
+export const lens = {
+  radius: 0.14,
+  strengthGain: 0.2,
+  feedingPeriod: 6,
+  crossingWidth: 0.32,
+};
 export const circuit = { speed: 0.6, pulseWidth: 0.22 };
 
 export function rgbChannels(hex) {

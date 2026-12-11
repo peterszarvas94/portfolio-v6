@@ -1,15 +1,17 @@
-# Independent work
-
-<!-- web-only -->
-
-Some apps I made for friends and clients.
-
-<!-- /web-only -->
+# SaaS
 
 ## [Bandcash](https://bandcash.app)
 
 - A payment management SaaS app for music bands
 - _Tech stack:_ Go (echo), templ, Datastar, SQLite
+
+<!-- web-only -->
+
+---
+
+<!-- /web-only -->
+
+# Client work
 
 ## [Szarvas Pongrác](https://szarvaspongrac.hu)
 
