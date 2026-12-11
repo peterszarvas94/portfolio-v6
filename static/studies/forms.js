@@ -10,7 +10,7 @@ const tau = 2 * Math.PI;
 const solarBodies = [
   { orbit: 0, size: 0.3, phase: 0, speed: 0.11 },
   { orbit: 0.55, size: 0.026, phase: 0.5, speed: 0.76 },
-  { orbit: 1.04, size: 0.094, phase: 2.85, speed: 0.32 },
+  { orbit: 1.04, size: 0.094, phase: -0.06, speed: 0.32 },
   { orbit: 1.5, size: 0.06, phase: 5.3, speed: 0.13 },
 ];
 const solarSeeds = new WeakMap();
@@ -20,10 +20,8 @@ export function solarSeed(grain) {
   const id =
     light < solarCoreFraction ? 0 : light < 0.73 ? 1 : light < 0.92 ? 2 : 3;
   const { orbit, size, phase, speed } = solarBodies[id];
-  // In the body's rotating frame the diffuse grain and its final surface point
-  // stay neighbors. Keeping the same orbit through the morph prevents jumps.
-  const distance = orbit + 0.32 * (r - 0.5);
-  const angle = (a - Math.PI) * (0.16 + 0.52 * r);
+  // Dust trails its destination in orbital angle, so forming follows the arc.
+  const lag = (a / tau) * (2.25 + 0.65 * r);
   const latitude = 2 * r - 1;
   const ringed = id === 2 && b < 2.1;
   const ring = ringed
@@ -32,19 +30,21 @@ export function solarSeed(grain) {
   const x = ring * Math.cos(a),
     z = ring * Math.sin(a);
   const body = [
-    orbit + x,
+    Math.hypot(orbit + x, z),
     ringed ? 0.38 * x - 0.15 * z : size * latitude,
-    z,
+    Math.atan2(z, orbit + x),
     phase,
   ];
+  // Only the outer dust lifts off the Sun; most grains hold the bright limb.
+  const haloScale = 1 + 0.32 * Math.max(0, 4 * (b / tau) - 3) ** 2;
   const seed = {
     cloud:
       id === 0
-        ? [body[0], body[1], body[2], speed]
+        ? [body[0] * haloScale, body[1] * haloScale, body[2], speed]
         : [
-            distance * Math.cos(angle),
-            (0.045 + 0.16 * r) * Math.sin(3 * b) + 0.04 * Math.sin(2 * angle),
-            distance * Math.sin(angle),
+            orbit + 0.32 * (r - 0.5),
+            (0.045 + 0.16 * r) * Math.sin(3 * b) + 0.04 * Math.sin(2 * lag),
+            body[2] + lag,
             speed,
           ],
     body,
@@ -54,16 +54,14 @@ export function solarSeed(grain) {
 }
 export function archive(grain, i, t, progress) {
   const { cloud, body } = solarSeed(grain);
-  const angle = body[3] - t * cloud[3],
-    cs = Math.cos(angle),
-    sn = Math.sin(angle);
-  const x = cloud[0] + (body[0] - cloud[0]) * progress;
+  const angle =
+    body[3] - t * cloud[3] + cloud[2] + (body[2] - cloud[2]) * progress;
+  const radius = cloud[0] + (body[0] - cloud[0]) * progress;
   const y = cloud[1] + (body[1] - cloud[1]) * progress;
-  const z = cloud[2] + (body[2] - cloud[2]) * progress;
   return [
-    x * cs - z * sn,
+    radius * Math.cos(angle),
     y,
-    x * sn + z * cs,
+    radius * Math.sin(angle),
     grain[3] * 0.35,
     palette.atlasIce,
     false,
