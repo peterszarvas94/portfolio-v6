@@ -423,6 +423,33 @@ footer {
 footer span {
   white-space: nowrap;
 }
+#portfolio-version,
+#portfolio-version::picker(select) {
+  appearance: base-select;
+}
+#portfolio-version::picker(select) {
+  background: #111719;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  font: inherit;
+}
+#portfolio-version {
+  background-color: #111719;
+  color: var(--ink);
+  font: inherit;
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  border-radius: 0;
+  cursor: pointer;
+}
+#portfolio-version:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+#portfolio-version option {
+  padding: 4px 8px;
+}
 @media (max-width: 700px) {
   .details section:not([hidden]) {
     display: block;
