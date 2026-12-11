@@ -1,10 +1,4 @@
-import {
-  palette,
-  flight,
-  lens,
-  circuit,
-  solarCoreFraction,
-} from "./scene-settings.js";
+import { palette, lens, circuit, solarCoreFraction } from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
 const solarBodies = [
@@ -446,85 +440,7 @@ export function globePoint(lon, lat) {
   ];
 }
 
-const easeFlight = (value) => {
-  const u = Math.max(0, Math.min(1, value));
-  return u * u * (3 - 2 * u);
-};
-
-const crew = [];
-const slots = [];
-let destinations;
-const distanceSquared = (a, b) =>
-  (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-
-export function prepareSatellites(grains) {
-  grains.forEach((grain, i) => globe(grain, i, 0, false));
-  // Choose only land dots drawn by both renderers, so every launch leaves a real vacancy.
-  const land = grains
-    .map((_, i) => i)
-    .filter((i) => atlas[i][3] > 0 && i % 8 < 4);
-  for (let seed = 0; seed < grains.length && land.length >= 8; seed += 397) {
-    land.sort(
-      (a, b) =>
-        distanceSquared(atlas[a], atlas[seed]) -
-        distanceSquared(atlas[b], atlas[seed]),
-    );
-    const site = land[0];
-    land.sort(
-      (a, b) =>
-        distanceSquared(atlas[a], atlas[site]) -
-        distanceSquared(atlas[b], atlas[site]),
-    );
-    const members = land.splice(0, 8);
-    members.forEach((i, corner) => {
-      crew[i] = {
-        site,
-        corner,
-        route: 8 * slots.length + corner,
-        delay: grains[site][2],
-        brightness: grains[site][3],
-      };
-    });
-    slots.push(members);
-  }
-  destinations = new Uint32Array(slots.flat());
-  return crew;
-}
-
-export function planLandings(grains, time) {
-  const departed = slots.filter(
-    ([site]) => time > flight.stagger * crew[site].delay,
-  );
-  const candidates = [];
-  destinations.set(slots.flat());
-  for (const satellite of departed) {
-    const center = [0, 0, 0];
-    for (const i of satellite) {
-      const position = globe(grains[i], i, time, true);
-      for (let axis = 0; axis < 3; axis++)
-        center[axis] += position[axis] / satellite.length;
-    }
-    for (const slot of departed)
-      candidates.push({
-        satellite,
-        slot,
-        distance: distanceSquared(center, atlas[slot[0]]),
-      });
-  }
-  // Award the shortest approaches first. Each satellite and each vacancy can be used once.
-  candidates.sort((a, b) => a.distance - b.distance);
-  const assigned = new Set(),
-    occupied = new Set();
-  for (const { satellite, slot } of candidates) {
-    if (assigned.has(satellite) || occupied.has(slot)) continue;
-    destinations.set(slot, crew[satellite[0]].route);
-    assigned.add(satellite);
-    occupied.add(slot);
-  }
-  return destinations;
-}
-
-export function globe([a, b, r], i, t, launched, recallAt = null) {
+export function globe([a, b, r], i) {
   if (!atlas[i]) {
     const lon = a - Math.PI;
     let lat = Math.asin(2 * r - 1);
@@ -538,57 +454,30 @@ export function globe([a, b, r], i, t, launched, recallAt = null) {
       land ? palette.satellite : palette.ocean,
     ];
   }
-  if (!launched || !crew[i]) return atlas[i];
-  const { site, corner, delay, brightness } = crew[i];
-  const [x, y, z] = atlas[site];
-  const [homeX, homeY, homeZ, shade] = atlas[i];
-  const orbitTime = recallAt ?? t;
-  const age = Math.max(0, orbitTime - flight.stagger * delay);
-  const lift = easeFlight(age / flight.climb);
-  const descent =
-    recallAt === null ? 0 : easeFlight((t - recallAt) / flight.recall);
-  if (!lift) return atlas[i];
-  const radius = 1 + (0.22 + 0.12 * brightness) * lift;
-  const angle = age * (0.19 + 0.08 * delay) * lift;
-  const east = Math.hypot(x, z) || 1;
-  const along = Math.sin(angle) * Math.hypot(x, y, z);
+  return atlas[i];
+}
+
+// A satellite has its own eight corner dots; no surface grain changes role.
+export function satellitePoint(grain, site, corner, time, lift) {
+  const [x, y, z] = site;
+  const radius = 1 + (0.22 + 0.12 * grain[3]) * lift;
+  const angle = time * (0.19 + 0.08 * grain[2]);
+  const along =
+    (Math.sin(angle) * Math.hypot(x, y, z)) / Math.max(1e-6, Math.hypot(x, z));
   const forward = Math.cos(angle);
-  // Eight surface dots fold into the corners of a slowly tumbling cube.
-  const half = 0.034 * lift,
-    spin = 0.55 + delay + orbitTime * 0.22;
-  const dx = corner & 1 ? half : -half,
-    dy = corner & 2 ? half : -half,
-    dz = corner & 4 ? half : -half;
+  const spin = 0.55 + grain[2] + time * 0.22;
+  const half = 0.034 * lift;
+  const dx = corner & 1 ? half : -half;
+  const dy = corner & 2 ? half : -half;
+  const dz = corner & 4 ? half : -half;
   const side = dx * Math.cos(spin) + dz * Math.sin(spin);
   const depth = dz * Math.cos(spin) - dx * Math.sin(spin);
-  const point = [
-    radius * (x * forward + (z / east) * along) +
-      (homeX - x) * (1 - lift) +
-      side,
-    radius * y * forward + (homeY - y) * (1 - lift) + dy * 0.91 - depth * 0.41,
-    radius * (z * forward - (x / east) * along) +
-      (homeZ - z) * (1 - lift) +
-      depth * 0.91 +
-      dy * 0.41,
-    shade + (1.4 - shade) * lift,
-    lift < 1 || descent > 0 ? palette.launching : palette.satellite,
+  return [
+    radius * (x * forward + z * along) + side,
+    radius * y * forward + dy * 0.91 - depth * 0.41,
+    radius * (z * forward - x * along) + depth * 0.91 + dy * 0.41,
+    1.4,
+    palette.satellite,
     true,
   ];
-  if (descent > 0) {
-    const end = atlas[destinations[crew[i].route]];
-    if (descent === 1) return end;
-    const startRadius = Math.hypot(point[0], point[1], point[2]);
-    const endRadius = Math.hypot(end[0], end[1], end[2]);
-    // Interpolate direction and altitude separately to stay above the surface.
-    for (let k = 0; k < 3; k++)
-      point[k] =
-        (point[k] / startRadius) * (1 - descent) +
-        (end[k] / endRadius) * descent;
-    const scale =
-      (startRadius + (endRadius - startRadius) * descent) /
-      Math.max(1e-8, Math.hypot(point[0], point[1], point[2]));
-    for (let k = 0; k < 3; k++) point[k] *= scale;
-    point[3] += (end[3] - point[3]) * descent;
-  }
-  return point;
 }
