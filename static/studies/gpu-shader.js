@@ -21,6 +21,7 @@ struct View {
   scene:u32, mini:u32, recall:f32, morph:f32,
   accent:vec4f,
   center:vec2f, detail:f32, baseCount:u32,
+  inflow:f32,
 }
 struct Seed { grain:vec4f, home:vec4f, site:vec4f, crew:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
@@ -54,17 +55,31 @@ fn lens(radius:f32, sweep:f32, rs:f32)->f32 {
 }
 
 fn horizon(g:vec4f)->Dot {
-  let radius=3.*${lens.radius}+1.18*pow(g.z,1.6);
-  let phase=g.x+v.time*.12/pow(radius,1.5);
+  let start=3.*${lens.radius}+1.18*pow(g.z,1.6);
+  let rim=1.6+.04*g.w;
+  let span=rim-${lens.radius};
+  let initialAge=sqrt((rim-start)/span);
+  let handoff=v.state-(.12+.76*g.y/tau);
+  let travel=select(0.,v.inflow,handoff>0.);
+  let clock=initialAge+travel*(.65+.95*g.w);
+  let trip=floor(clock/1.07);
+  let age=min(1.,clock-trip*1.07);
+  let advance=(age-initialAge)*(age+initialAge);
+  let radius=select(start-span*advance,rim-span*age*age,trip>0.);
+  let band=max(0.,select(g.z-span*advance/1.18,1.-age*age,trip>0.));
+  let phase=select(g.x+v.time*.12/pow(start,1.5)+7.*advance,
+    floor(g.x/tau*3.)*tau/3.+.65*sin(g.y)+trip*2.4+v.time*.18+7.*age*age,trip>0.);
   let ripple=sin(phase*3.-13.*radius-v.time*.09);
   let lane=sin(38.*radius+phase*2.+.6*ripple);
-  let orbit=(radius+g.z*(.037*lane+.035*ripple+.009*sin(g.y)))*(1.-${lens.diskContraction}*v.state);
-  let heat=1.-g.z+.13*ripple;
+  let diskRadius=radius+band*(.037*lane+.035*ripple+.009*sin(g.y));
+  let orbit=diskRadius+v.state*${lens.radius}*${lens.strengthGain}*(1.-band);
+  let heat=1.-band+.13*ripple;
   var color=${color(palette.diskEdge)};
   if heat>.86 {color=${color(palette.diskHot)};}
   else if heat>.58 {color=${color(palette.diskWarm)};}
   else if heat>.28 {color=${color(palette.diskCool)};}
-  return Dot(vec4f(orbit*cos(phase),.014*sin(g.y)+.01*ripple,orbit*sin(phase),heat*.55+g.w*.12),vec4f(color,1));
+  let alpha=min(min(1.,abs(handoff)/.12),min((1.-age)*16.,select(1.,age*20.,trip>0.)));
+  return Dot(vec4f(orbit*cos(phase),.014*sin(g.y)+.01*ripple,orbit*sin(phase),heat*.55+g.w*.12),vec4f(color,alpha));
 }
 
 fn gravity(g:vec4f)->vec4f {
@@ -178,6 +193,11 @@ fn atlas(s:Seed)->Dot {
   if v.scene==0u {
     let dist=length(xy);
     let angle=atan2(dist,camera);
+    if v.state>0. && (secondary || camera<0.) {
+      let alignment=min(1.,sin(angle)/${lens.crossingWidth});
+      let fade=1.-alignment*alignment;
+      visibility*=1.-v.state*fade*fade;
+    }
     let sweep=select(angle,tau-angle,secondary);
     let impact=lens(length(vec2f(dist,camera)),sweep,rs);
     xy*=select(impact,-impact,secondary)/max(dist,1e-8);
@@ -185,6 +205,7 @@ fn atlas(s:Seed)->Dot {
     shade-=select(0.,.75,secondary);
   }
   var alpha=visibility;
+  if v.scene==0u {alpha*=dot.color.a;}
   if (dot.color.a<0. && camera<0. && length(xy)<1.) || (v.mini!=0u && g.w<.5) {alpha=0.;}
   dot.pos=vec4f(xy*v.unit,shade,1);
   dot.color.a=alpha*clamp(.43+.45*dot.pos.z+.23*g.w,.09,1.);

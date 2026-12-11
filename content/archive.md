@@ -13,4 +13,10 @@
 
 - [Not holding back the ocean](https://ethanniser.com/blog/not-holding-back-the-ocean/)
 
+---
+
+# Blog
+
+coming soon...
+
 <!-- /web-only -->

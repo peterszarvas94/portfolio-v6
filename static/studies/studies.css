@@ -217,14 +217,40 @@ p {
   max-width: 31ch;
   margin: 0 0 21px;
 }
-#action {
-  background: #111719;
+#scene-mode {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  pointer-events: auto;
+  border: 1px solid var(--accent);
   color: var(--accent);
-  border-color: var(--accent);
+  background: #111719;
+  font-size: 11px;
 }
-#action:is(:hover, :focus-visible) {
-  background: var(--accent);
+#scene-mode label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  padding-inline: 5px;
+  height: 26px;
+}
+#scene-mode input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#scene-mode label:has(:checked) {
   color: #101416;
+  background: var(--accent);
+  font-weight: bold;
+}
+#scene-mode label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 @media (max-width: 700px) {
   .coordinates {
@@ -299,12 +325,6 @@ nav a:is([aria-current], :hover, :focus-visible) {
   font-size: 14px;
   letter-spacing: -0.03em;
 }
-.card-caption::after {
-  color: #9ba6a2;
-}
-nav a:is([aria-current], :hover, :focus-visible) .card-caption::after {
-  color: var(--accent);
-}
 footer {
   margin: 26px 0 22px;
   border-top: 1px solid var(--line);
@@ -327,6 +347,16 @@ footer {
 .details section > :not(h2) + * {
   margin-block-start: 0.75rem;
 }
+.details section > hr {
+  grid-column: 1 / -1;
+  margin: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.details section > hr + h2,
+.details section > hr + h2 + * {
+  margin-block-start: 0;
+}
 .details section > :is(h3, h4, h5, h6) + * {
   margin-block-start: 0.375rem;
 }
@@ -343,11 +373,12 @@ footer {
   line-height: 1;
 }
 @media (min-width: 701px) {
-  .details section > h2:only-of-type:first-child {
-    grid-row: 1 / span 4;
+  .details section > h2 {
+    /* A tall section title must not stretch the heading above its list. */
+    grid-row: span 2;
   }
-  .details section > h2:not(:first-child),
-  .details section > h2:not(:first-child) + :not(h2) {
+  .details section > :not(hr) + h2,
+  .details section > :not(hr) + h2 + :not(h2) {
     margin-block-start: 1.5rem;
   }
 }
@@ -367,8 +398,7 @@ footer a {
   text-decoration-color: var(--accent);
   text-underline-offset: 4px;
 }
-.card-caption::after,
-a[target="_blank"]::after {
+a[target="_blank"]:not(footer a)::after {
   content: "";
   display: inline-block;
   width: 12px;
@@ -377,7 +407,7 @@ a[target="_blank"]::after {
   mask: url("./arrow-up-right.svg") center / contain no-repeat;
   forced-color-adjust: none;
 }
-a[target="_blank"]::after {
+a[target="_blank"]:not(footer a)::after {
   margin-inline-start: 0.4em;
 }
 .details :is(ul, ol) {
@@ -458,7 +488,6 @@ footer span {
     height: clamp(34px, 10vw, 54px);
   }
   .thumb span,
-  .card-caption::after,
   .full-name {
     display: none;
   }
@@ -529,11 +558,10 @@ footer span {
   padding: 14px 18px 14px 25px;
   z-index: 1;
 }
-.stage[data-full] #action {
+.stage[data-full] #scene-mode {
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  width: calc(11ch + 12px);
 }
 .stage[data-full] .field-frame {
   position: relative;

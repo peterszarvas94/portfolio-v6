@@ -1,7 +1,6 @@
 import {
   horizon,
   archive,
-  schwarzschildRadius,
   gravity,
   globe,
   prepareSatellites,
@@ -10,7 +9,7 @@ import {
   chip,
   chipCenter,
 } from "./forms.js";
-import { palette, flight } from "./scene-settings.js";
+import { palette, flight, lens } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -31,8 +30,8 @@ const studies = [
     type: "Schwarzschild lens",
     form: horizon,
     color: "#c7b9a2",
-    action: ["Strengthen", "Restore"],
-    modes: ["Normal gravity", "Stronger gravity"],
+    action: ["Pull", "Orbit"],
+    modes: ["Orbiting", "Feeding"],
   },
   {
     slug: "gravity",
@@ -111,6 +110,8 @@ let blendFrom = 0,
   blendStart = 0;
 let launchTime = 0;
 let recallAt = null;
+// Radial travel stops when weakened. The orbital clock keeps running.
+let inflow = 0;
 
 function actionBlend() {
   const target = Number(alternate);
@@ -187,6 +188,7 @@ function draw(canvas, index, time, alternate, mini = false) {
       yaw,
       pitch: tilt,
       mini,
+      inflow: mini ? 0 : inflow,
       recallAt,
       mix,
       center,
@@ -218,10 +220,10 @@ function draw(canvas, index, time, alternate, mini = false) {
     sy = Math.sin(yaw),
     cp = Math.cos(tilt),
     sp = Math.sin(tilt);
-  const rs = schwarzschildRadius(state);
+  const rs = lens.radius * (1 + lens.strengthGain * state);
   for (let i = 0; i < grains.length; i++) {
     // Keep complete groups of four so the secondary lens images and chip edges survive.
-    const visibility =
+    let visibility =
       i % 8 < 4
         ? 1
         : Math.min(1, Math.max(0, detail * 2 - grains[i - (i % 4)][1] / tau));
@@ -239,7 +241,7 @@ function draw(canvas, index, time, alternate, mini = false) {
       i,
       formTime,
       state,
-      recallAt,
+      vortex ? (mini ? 0 : inflow) : recallAt,
     );
     const depth = pz * cy - px * sy;
     let x = px * cy + pz * sy - center[0];
@@ -249,6 +251,15 @@ function draw(canvas, index, time, alternate, mini = false) {
     if (vortex) {
       const separation = Math.hypot(x, y);
       const sourceAngle = Math.atan2(separation, cameraDepth);
+      // An aligned, strongly bent image sweeps around the rim faster than
+      // a single point can resolve. Feather that crossing during infall.
+      if (state && (secondary || cameraDepth < 0)) {
+        const alignment = Math.min(
+          1,
+          Math.sin(sourceAngle) / lens.crossingWidth,
+        );
+        visibility *= 1 - state * (1 - alignment * alignment) ** 2;
+      }
       const sweep = secondary ? tau - sourceAngle : sourceAngle;
       const impact = imageRadius(
         Math.hypot(separation, cameraDepth),
@@ -339,6 +350,8 @@ function animate(now) {
   if (gpu || now - last >= 33) {
     if (last) {
       const elapsed = Math.min(now - last, 100) / 1000;
+      if (studies[index].form === horizon && alternate)
+        inflow += (elapsed * actionBlend()) / lens.feedingPeriod;
       time += elapsed;
       if (recallAt !== null && time - launchTime - recallAt >= flight.recall) {
         alternate = false;
@@ -390,6 +403,7 @@ function select() {
   );
   const study = studies[index];
   alternate = false;
+  inflow = 0;
   for (const section of document.querySelectorAll("[data-page]"))
     section.hidden = section.dataset.page !== study.slug;
   document.title = `${study.name} — Peter Szarvas`;
@@ -413,11 +427,15 @@ function select() {
 }
 function controls() {
   const study = studies[index];
-  $("#action").textContent = study.action[Number(alternate)];
+  const landing = recallAt !== null;
+  document.querySelectorAll("#scene-mode input").forEach((input, i) => {
+    input.nextElementSibling.textContent = study.action[i];
+    input.checked = (input.value === "alternate") === (alternate && !landing);
+    input.disabled = landing;
+  });
   $("#mode").textContent =
     "MODE / " + study.modes[Number(alternate)].toUpperCase();
-  $("#action").disabled = recallAt !== null;
-  if (recallAt !== null) $("#mode").textContent = "MODE / LANDING";
+  if (landing) $("#mode").textContent = "MODE / LANDING";
   render();
 }
 function beginMorph(duration = 0.8) {
@@ -439,14 +457,15 @@ if (navigator.gpu) {
     console.warn("WebGPU initialization failed:", error);
   }
 }
-$("#action").onclick = () => {
+function toggleAction() {
   if (
-    studies[index].form === archive ||
     studies[index].form === horizon ||
+    studies[index].form === archive ||
     studies[index].form === waveform ||
     studies[index].form === chip
   ) {
     blendFrom = actionBlend();
+    if (studies[index].form === horizon && blendFrom === 0) inflow = 0;
     blendStart = time;
   } else if (studies[index].form === globe) {
     if (alternate && !paused) {
@@ -461,7 +480,8 @@ $("#action").onclick = () => {
   alternate = !alternate;
   if (paused) blendFrom = Number(alternate);
   controls();
-};
+}
+$("#scene-mode").onchange = toggleAction;
 const scene = $(".field");
 const zoomInput = $("#zoom");
 const pointers = new Map();
@@ -634,7 +654,8 @@ setupFullscreen($(".stage"), (duration) => {
   pointers.clear();
   pinch = null;
   drag = null;
-  if (duration) beginMorph(duration / 1000);
+  if (duration && studies[index].form === horizon && alternate) origin = null;
+  else if (duration) beginMorph(duration / 1000);
   setZoom(1, !duration);
 });
 select();

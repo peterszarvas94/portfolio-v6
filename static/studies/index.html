@@ -143,10 +143,29 @@
             <span id="figure"></span>
             <span class="figure-caption">/ SIMULATION</span>
           </span>
-          <button
-            id="action"
-            type="button"
-          ></button>
+          <div
+            id="scene-mode"
+            role="radiogroup"
+            aria-label="Simulation mode"
+          >
+            <label>
+              <input
+                type="radio"
+                name="scene-mode"
+                value="alternate"
+              />
+              <span>Pull</span>
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="scene-mode"
+                value="base"
+                checked
+              />
+              <span>Orbit</span>
+            </label>
+          </div>
           <button
             id="motion"
             type="button"
@@ -286,6 +305,14 @@
         <a href="https://www.linkedin.com/in/peterszarvas94/">LinkedIn</a>
         ·
         <a href="https://x.com/peterszarvas94">X</a>
+      </span>
+      <span
+        role="group"
+        aria-label="Portfolio version"
+      >
+        <a href="https://v5.peterszarvas.hu/">v5</a>
+        ·
+        <strong aria-current="true">v6</strong>
       </span>
     </footer>
   </body>

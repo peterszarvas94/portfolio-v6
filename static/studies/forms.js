@@ -68,21 +68,40 @@ export function archive(grain, i, t, progress) {
     grain[3] < solarCoreFraction ? 1 : 0.65 + 0.35 * progress,
   ];
 }
-export const schwarzschildRadius = (strength) =>
-  lens.radius * (1 + lens.strengthGain * strength);
-
-export function horizon([a, b, r, light], i, t, strong) {
-  const radius = 3 * lens.radius + 1.18 * r ** 1.6;
-  const phase = a + (t * 0.12) / radius ** 1.5;
-  // Differential rotation draws ripples in the gas into spiral filaments.
+export function horizon([a, b, r, light], i, t, strength, inflow = 0) {
+  const start = 3 * lens.radius + 1.18 * r ** 1.6;
+  const rim = 1.6 + 0.04 * light;
+  const span = rim - lens.radius;
+  const initialAge = Math.sqrt((rim - start) / span);
+  // One trip accelerates from the rim to the horizon. Leave a dark interval
+  // after capture before reusing the grain for an arrival at another azimuth.
+  // Switch each grain between the feeding disk and its original orbit while
+  // it is faded out. Neither trajectory ever has to run backward.
+  const handoff = strength - (0.12 + (0.76 * b) / tau);
+  const travel = handoff > 0 ? inflow : 0;
+  const clock = initialAge + travel * (0.65 + 0.95 * light);
+  const trip = Math.floor(clock / 1.07);
+  const age = Math.min(1, clock - trip * 1.07);
+  const advance = (age - initialAge) * (age + initialAge);
+  const radius = trip ? rim - span * age ** 2 : start - span * advance;
+  const band = trip
+    ? Math.max(0, 1 - age ** 2)
+    : Math.max(0, r - (span * advance) / 1.18);
+  const phase = trip
+    ? (Math.floor((a / tau) * 3) * tau) / 3 +
+      0.65 * Math.sin(b) +
+      trip * 2.4 +
+      t * 0.18 +
+      7 * age ** 2
+    : a + (t * 0.12) / start ** 1.5 + 7 * advance;
   const ripple = Math.sin(phase * 3 - 13 * radius - t * 0.09);
-  // Concentrate stars in winding lanes that become visible from either pole.
   const lane = Math.sin(38 * radius + phase * 2 + 0.6 * ripple);
+  const diskRadius =
+    radius + band * (0.037 * lane + 0.035 * ripple + 0.009 * Math.sin(b));
   const orbit =
-    (radius + r * (0.037 * lane + 0.035 * ripple + 0.009 * Math.sin(b))) *
-    (1 - lens.diskContraction * strong);
+    diskRadius + strength * lens.radius * lens.strengthGain * (1 - band);
   const height = 0.014 * Math.sin(b) + 0.01 * ripple;
-  const heat = 1 - r + 0.13 * ripple;
+  const heat = 1 - band + 0.13 * ripple;
   const tint =
     heat > 0.86
       ? palette.diskHot
@@ -97,6 +116,8 @@ export function horizon([a, b, r, light], i, t, strong) {
     orbit * Math.sin(phase),
     heat * 0.55 + light * 0.12,
     tint,
+    false,
+    Math.min(1, Math.abs(handoff) / 0.12, (1 - age) * 16, trip ? age * 20 : 1),
   ];
 }
 
