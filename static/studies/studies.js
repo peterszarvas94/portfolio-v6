@@ -73,12 +73,12 @@ const studies = [
   {
     slug: "archive",
     name: "Archive",
-    type: "Star atlas",
+    type: "Solar nebula",
     form: archive,
     color: palette.atlasIce,
-    pitch: -1,
-    action: ["Connect", "Disconnect"],
-    modes: ["Star atlas", "Flow network"],
+    pitch: -0.65,
+    action: ["Form", "Disperse"],
+    modes: ["Nebula", "Solar system"],
   },
 ];
 let angle = 0,

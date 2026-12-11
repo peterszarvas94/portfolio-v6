@@ -1,4 +1,4 @@
-import { atlasPoint, chipPoint, globe } from "./forms.js";
+import { solarSeed, chipPoint, globe } from "./forms.js";
 import { paths } from "./schwarzschild.js";
 import { shader } from "./gpu-shader.js";
 import { rgbChannels } from "./scene-settings.js";
@@ -44,9 +44,9 @@ export async function createRenderer(grains, crew, studies, onFailure) {
       return buffer;
     }
     // Coastlines, satellite crews and circuit traces are baked once; animation is WGSL.
-    const data = new Float32Array(grains.length * 28);
+    const data = new Float32Array(grains.length * 32);
     grains.forEach((g, i) => {
-      const offset = i * 28,
+      const offset = i * 32,
         satellite = crew[i];
       data.set(g, offset);
       data.set(globe(g, i, 0, false).slice(0, 4), offset + 4);
@@ -68,7 +68,9 @@ export async function createRenderer(grains, crew, studies, onFailure) {
       );
       data.set(chipPoint(g, i, false), offset + 16);
       data.set(chipPoint(g, i, true), offset + 20);
-      data.set(atlasPoint(g), offset + 24);
+      const { cloud, body } = solarSeed(g);
+      data.set(cloud, offset + 24);
+      data.set(body, offset + 28);
     });
     const seeds = upload(data),
       rays = upload(paths);
