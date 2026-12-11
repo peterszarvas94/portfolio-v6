@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"html/template"
 	"os"
 	"path"
 	"regexp"
 	"strings"
-	"text/template"
 
 	"portfolio/content"
 )
@@ -22,18 +22,23 @@ type assetURLs struct {
 	files   map[string]string
 }
 
-func (urls assetURLs) page(source string, sections content.Sections, destinations ...string) error {
+type pageData struct {
+	Sections                content.Sections
+	Title, Description, URL string
+}
+
+func (urls assetURLs) page(source string, pageData *pageData, destinations ...string) error {
 	data, err := urls.rewrite(source)
 	if err != nil {
 		return err
 	}
-	if sections != nil {
+	if pageData != nil {
 		page, err := template.New(source).Option("missingkey=error").Parse(string(data))
 		if err != nil {
 			return err
 		}
 		var rendered bytes.Buffer
-		if err := page.Execute(&rendered, sections); err != nil {
+		if err := page.Execute(&rendered, pageData); err != nil {
 			return err
 		}
 		data = rendered.Bytes()

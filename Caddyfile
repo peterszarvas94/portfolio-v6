@@ -29,8 +29,8 @@
 	@archive path /archive /archive/
 	redir @archive /library{http.request.uri.prefixed_query} permanent
 
-	@sections path /projects /projects/ /opensource /opensource/ /experience /experience/ /lab /lab/ /library /library/
-	rewrite @sections /index.html
+	@sections path_regexp section ^/(projects|opensource|experience|lab|library)/?$
+	rewrite @sections /{re.section.1}.html
 
 	# Only content-addressed assets can be reused without revalidation.
 	@immutable path_regexp ^/static/.+\.[0-9a-f]{10}\.(css|js|woff2|svg|ico|png)$

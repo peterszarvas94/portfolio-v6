@@ -6,10 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1"
     />
-    <title>Peter Szarvas — Full-stack developer</title>
+    <title>{{.Title}}</title>
     <meta
       name="description"
-      content="Peter Szarvas, full-stack developer in Martonvásár, Hungary. Independent projects, open source tools, experience and experiments in self-hosting."
+      content="{{.Description}}"
     />
     <meta
       name="theme-color"
@@ -17,15 +17,67 @@
     />
     <meta
       property="og:title"
-      content="Peter Szarvas — Full-stack developer"
+      content="{{.Title}}"
     />
     <meta
       property="og:description"
-      content="Web applications, open source projects and experiments in self-hosting."
+      content="{{.Description}}"
     />
     <link
       rel="canonical"
-      href="https://peterszarvas.hu/"
+      href="{{.URL}}"
+    />
+    <meta
+      property="og:url"
+      content="{{.URL}}"
+    />
+    <meta
+      property="og:type"
+      content="website"
+    />
+    <meta
+      property="og:site_name"
+      content="Peter Szarvas"
+    />
+    <meta
+      property="og:image"
+      content="https://peterszarvas.hu/static/brand/og.png"
+    />
+    <meta
+      property="og:image:type"
+      content="image/png"
+    />
+    <meta
+      property="og:image:width"
+      content="1200"
+    />
+    <meta
+      property="og:image:height"
+      content="630"
+    />
+    <meta
+      property="og:image:alt"
+      content="Peter Szarvas, full-stack developer — peterszarvas.hu"
+    />
+    <meta
+      name="twitter:card"
+      content="summary_large_image"
+    />
+    <meta
+      name="twitter:title"
+      content="{{.Title}}"
+    />
+    <meta
+      name="twitter:description"
+      content="{{.Description}}"
+    />
+    <meta
+      name="twitter:image"
+      content="https://peterszarvas.hu/static/brand/og.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Peter Szarvas, full-stack developer — peterszarvas.hu"
     />
     <link
       rel="icon"
@@ -289,12 +341,14 @@
       </div>
       <nav aria-label="Portfolio sections"></nav>
       <div class="details">
+        {{with .Sections}}
         <section data-page="event-horizon">{{.about}}</section>
         <section data-page="gravity">{{.projects}}</section>
         <section data-page="relay">{{.opensource}}</section>
         <section data-page="echo">{{.experience}}</section>
         <section data-page="chip">{{.lab}}</section>
         <section data-page="library">{{.library}}</section>
+        {{end}}
       </div>
     </main>
     <footer>
