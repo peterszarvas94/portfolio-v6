@@ -25,8 +25,8 @@ func main() {
 		{"logo.png", func() ([]byte, error) { return templates.LogoPNG(1024) }},
 		{"apple-touch-icon.png", func() ([]byte, error) { return templates.LogoPNG(180) }},
 		{"favicon.ico", templates.FaviconICO},
-		{"og.png", func() ([]byte, error) {
-			return templates.OGImage("Peter Szarvas", "I build web applications.", "peterszarvas.hu")
+		{"event-horizon.png", func() ([]byte, error) {
+			return templates.OGImage("Peter Szarvas", "Full-stack developer", "peterszarvas.hu")
 		}},
 	}
 	for _, f := range files {
