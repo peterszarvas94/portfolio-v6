@@ -5,11 +5,16 @@ const angleSteps = 512,
   impactSteps = 2048,
   maxImpact = 16;
 const step = (2 * Math.PI) / angleSteps,
-  stride = impactSteps + 1;
-export const paths = new Float32Array((angleSteps + 1) * stride);
-export const rayGrid = { angleSteps, impactSteps, maxImpact };
+  radiusSteps = 512,
+  stride = radiusSteps + 1;
+export const rayGrid = { angleSteps, radiusSteps, maxImpact };
 const acceleration = (u) => u * (1.5 * u - 1);
 
+// Each successive ray reaches larger radii at a given angle. Fill the
+// inverse map as we integrate, retaining just the previous ray per angle.
+export const paths = new Float32Array((angleSteps + 1) * stride);
+const previous = new Float64Array(angleSteps + 1).fill(1);
+const next = new Uint16Array(angleSteps + 1).fill(radiusSteps / maxImpact + 1);
 for (let column = 0; column <= impactSteps; column++) {
   const b = Math.max(0.00001, (column * maxImpact) / impactSteps);
   let u = 0,
@@ -26,33 +31,37 @@ for (let column = 0; column <= impactSteps; column++) {
         ended = true;
       }
     }
-    paths[row * stride + column] = u;
+    const left = previous[row];
+    while (
+      next[row] <= radiusSteps &&
+      u * next[row] * maxImpact <= radiusSteps
+    ) {
+      const sample = next[row]++;
+      const target = radiusSteps / (sample * maxImpact);
+      const fraction = (left - target) / Math.max(left - u, 1e-8);
+      paths[row * stride + sample] =
+        ((column - 1 + fraction) * maxImpact) / impactSteps;
+    }
+    previous[row] = u;
   }
 }
+for (let row = 1; row <= angleSteps; row++) {
+  paths.fill(maxImpact, row * stride + next[row], (row + 1) * stride);
+}
 
-// At a given swept angle, invert the ray table to find the point on the
-// observer's image plane whose ray passes through the emitting gas.
+// Bilinear lookup in angle and emitter radius (in Schwarzschild units).
 export function imageRadius(radius, angle, rs) {
   if (angle < step) return radius * Math.sin(angle);
   const row = Math.min(angleSteps - 1, Math.floor(angle / step));
-  const weight = Math.min(1, angle / step - row),
-    offset = row * stride;
-  const target = rs / radius;
-  function inverseRadius(column) {
-    const first = paths[offset + column];
-    return first + weight * (paths[offset + stride + column] - first);
-  }
-  let lo = 0,
-    hi = impactSteps;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (inverseRadius(mid) > target) lo = mid;
-    else hi = mid;
-  }
-  const left = inverseRadius(lo),
-    right = inverseRadius(hi);
-  const fraction = left === right ? 0 : (left - target) / (left - right);
-  return (
-    (rs * maxImpact * (lo + Math.min(1, Math.max(0, fraction)))) / impactSteps
+  const sample = Math.min(
+    radiusSteps,
+    (radius * radiusSteps) / (rs * maxImpact),
   );
+  const column = Math.min(radiusSteps - 1, Math.floor(sample));
+  const i = row * stride + column,
+    j = i + stride;
+  const t = sample - column;
+  const a = paths[i] + t * (paths[i + 1] - paths[i]);
+  const b = paths[j] + t * (paths[j + 1] - paths[j]);
+  return rs * (a + (angle / step - row) * (b - a));
 }

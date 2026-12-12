@@ -1,7 +1,8 @@
 import { solarSeed, chipPoint, globe } from "./forms.js";
 import { paths } from "./schwarzschild.js";
 import { shader } from "./gpu-shader.js";
-import { rgbChannels } from "./scene-settings.js";
+import { rgbChannels, starCount } from "./scene-settings.js";
+import { accents } from "./accents.js";
 
 export async function createRenderer(grains, launchSites, studies, onFailure) {
   const adapter = await navigator.gpu.requestAdapter();
@@ -62,6 +63,10 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
     const seeds = upload(data),
       rays = upload(paths);
     const bytesPerDot = 32;
+    const accentBuffer = device.createBuffer({
+      size: accents.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
     const baseCount = (grains.length * 3) / 4;
     const origins = device.createBuffer({
       size: (grains.length + satelliteDots) * bytesPerDot,
@@ -100,7 +105,9 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
         ]),
         rendering: group(sprites, [
           [0, uniforms],
+          [1, seeds],
           [5, dots],
+          [6, accentBuffer],
         ]),
       };
     }
@@ -137,12 +144,11 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           index,
           time,
           state,
-          yaw,
-          pitch,
+          view: camera,
           mini,
-          inflow,
           mix,
           center,
+          accentCount,
         },
       ) {
         try {
@@ -153,16 +159,37 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
             ctx.configure({ device, format, alphaMode: "premultiplied" });
           }
           const stream = mini ? thumbnails : main;
-          values.set([w, h, unit, particleSize, time, state, yaw, pitch]);
+          values.set([
+            w,
+            h,
+            unit,
+            particleSize,
+            time,
+            state,
+            camera.cy,
+            camera.sy,
+          ]);
           integers[8] = index;
           integers[9] = Number(mini);
           integers[10] = satelliteDots;
           values[11] = mix;
           values.set(colors[index], 12);
+          values[15] = camera.sunTime;
           values.set(center, 16);
           values[18] = detail;
           integers[19] = baseCount;
-          values[20] = inflow;
+          values[20] = camera.inflow;
+          values[21] = camera.cp;
+          values[22] = camera.sp;
+          integers[23] = accentCount;
+          if (accentCount)
+            device.queue.writeBuffer(
+              accentBuffer,
+              0,
+              accents,
+              0,
+              accentCount * 8,
+            );
           device.queue.writeBuffer(uniforms, 0, values);
           const encoder = device.createCommandEncoder();
           const simulation = encoder.beginComputePass();
@@ -188,7 +215,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           pass.draw(3);
           pass.setPipeline(sprites);
           pass.setBindGroup(0, stream.rendering);
-          pass.draw(4, count);
+          pass.draw(4, starCount + accentCount + count);
           pass.end();
           device.queue.submit([encoder.finish()]);
         } catch (error) {

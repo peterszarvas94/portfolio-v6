@@ -1,13 +1,16 @@
 export const solarCoreFraction = 0.66;
+export const starCount = 200;
 
 // Canvas uses the hex colors directly. WebGPU converts them once at startup.
 export const palette = {
   atlasIce: "#daeaff",
-  diskHot: "#fff5ce",
-  diskWarm: "#e5bf83",
-  diskCool: "#b38959",
-  diskEdge: "#88725b",
+  diskHot: "#fffbea",
+  diskWarm: "#ffce81",
+  diskCool: "#d67a41",
+  diskEdge: "#815044",
   waveCrest: "#f4fbff",
+  waveFoam: "#80ffed",
+  wavePearl: "#ecaaff",
   waveMiddle: "#5ea4fb",
   waveTrough: "#776ed6",
   chipBoard: "#648c75",
@@ -16,6 +19,9 @@ export const palette = {
   chipTrace: "#c09a5e",
   chipCurrent: "#c1ffdb",
   ocean: "#66e1d8",
+  city: "#ffbd68",
+  corona: "#ff8445",
+  sun: "#ffce75",
   satellite: "#effffb",
   highlight: "#fffae9",
 };
@@ -26,7 +32,13 @@ export const lens = {
   feedingPeriod: 6,
   crossingWidth: 0.32,
 };
-export const circuit = { speed: 0.6, pulseWidth: 0.22 };
+// One cycle runs from the board edge through the pins, then out across the die.
+export const circuit = {
+  speed: 0.6,
+  pins: 0.42,
+  die: 0.58,
+  pulseWidth: 0.16,
+};
 
 export function rgbChannels(hex) {
   return hex

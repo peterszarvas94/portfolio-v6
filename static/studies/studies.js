@@ -1,5 +1,6 @@
 import {
   horizon,
+  diskColor,
   library,
   gravity,
   globe,
@@ -8,9 +9,16 @@ import {
   chip,
   chipCenter,
 } from "./forms.js";
-import { palette, satellites, lens } from "./scene-settings.js";
+import {
+  palette,
+  satellites,
+  lens,
+  starCount,
+  circuit,
+} from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
+import { accentDots } from "./accents.js";
 
 const versionSelect = document.querySelector("#portfolio-version");
 versionSelect.addEventListener("change", () => {
@@ -116,7 +124,7 @@ for (let start = 0; start < grains.length; start += satellites.stride) {
 }
 const satelliteDots = launchSites.length * 8;
 let gpu = null;
-const stars = grains.slice(0, 200);
+const stars = grains.slice(0, starCount);
 const number = (i) => String(i + 1).padStart(2, "0");
 const positions = new Float32Array((grains.length + satelliteDots) * 3);
 let origin = null,
@@ -128,6 +136,8 @@ let blendFrom = 0,
 // Radial travel stops when weakened. The orbital clock keeps running.
 let inflow = 0;
 let satelliteTime = 0;
+let sunTime = 0;
+let chipCycle = 0;
 
 function actionBlend() {
   const target = Number(alternate);
@@ -139,17 +149,21 @@ function actionBlend() {
   );
 }
 
+// Keep all 128 gradient shades and the solid scene colors on one texture.
+const atlas = document.createElement("canvas");
+atlas.width = 16 * 160;
+atlas.height = 16;
 const sphereSprites = new Map();
 function sphereSprite(color) {
   if (sphereSprites.has(color)) return sphereSprites.get(color);
-  const sprite = document.createElement("canvas");
-  sprite.width = sprite.height = 16;
-  const ctx = sprite.getContext("2d");
-  const light = ctx.createRadialGradient(5, 5, 0, 8, 8, 8);
+  const sprite = sphereSprites.size * 16;
+  const ctx = atlas.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, sprite, 0);
+  const light = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
   light.addColorStop(0, "#fff");
-  light.addColorStop(0.4, color);
-  light.addColorStop(0.8, color);
-  light.addColorStop(1, "#243038");
+  light.addColorStop(0.5, color);
+  light.addColorStop(0.68, color);
+  light.addColorStop(1, "transparent");
   ctx.fillStyle = light;
   ctx.beginPath();
   ctx.arc(8, 8, 8, 0, tau);
@@ -188,24 +202,57 @@ function draw(canvas, index, time, alternate, mini = false) {
       study.form === chip ||
       study.form === library)
       ? actionBlend()
-      : alternate;
+      : Number(alternate);
   const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
+  // Negative phase keeps every trace dark until both plates make contact.
+  const clock =
+    study.form === chip
+      ? alternate && state === 1
+        ? chipCycle
+        : -1
+      : study.form === globe
+        ? satelliteTime
+        : time;
   const particleSize = mini ? 1 : 1.9;
   const detail = mini ? 0 : Math.max(0, (zoom - 1) / (maxZoom - 1));
+  const rs = lens.radius * (1 + lens.strengthGain * state);
+  const fade = Math.max(0, (mix - 0.72) / 0.28);
+  const view = {
+    yaw,
+    cy: Math.cos(yaw),
+    sy: Math.sin(yaw),
+    cp: Math.cos(tilt),
+    sp: Math.sin(tilt),
+    detail,
+    unit,
+    center,
+    rs,
+    time,
+    state,
+    fade: fade * fade * (3 - 2 * fade),
+    inflow: mini ? 0 : inflow,
+    sunTime: mini ? 0 : sunTime,
+    satelliteTime,
+    interference:
+      study.form === waveform ? Math.max(0, Math.cos(0.42 * time)) ** 6 : 0,
+  };
+  const accents = (paint) =>
+    mini || !fade
+      ? 0
+      : accentDots(paint, study.slug, view, launchSites, grains);
   if (gpu) {
     gpu.draw(canvas, {
+      accentCount: accents(null),
       w,
       h,
       unit,
       particleSize,
       detail,
       index,
-      time: study.form === globe ? satelliteTime : time,
+      time: clock,
       state,
-      yaw,
-      pitch: tilt,
+      view,
       mini,
-      inflow: mini ? 0 : inflow,
       mix,
       center,
     });
@@ -219,9 +266,21 @@ function draw(canvas, index, time, alternate, mini = false) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const accent = study.color;
+  const rim = 2.598 * rs;
   for (const [a, b, size] of stars) {
     ctx.globalAlpha = size > 0.9 ? 0.6 : 0.32;
-    ctx.drawImage(sphereSprite("#96ada6"), (a / tau) * w, (b / tau) * h, 1, 1);
+    let x = (a / tau) * w,
+      y = (b / tau) * h;
+    if (vortex) {
+      const dx = x - w / 2,
+        dy = y - h / 2,
+        r2 = Math.max(1, dx * dx + dy * dy);
+      const warp =
+        0.5 * (Math.sqrt(1 + (4 * (rim * unit) ** 2) / r2) - 1) * mix;
+      x += dx * warp;
+      y += dy * warp;
+    }
+    ctx.drawImage(atlas, sphereSprite("#96ada6"), 0, 0, 16, 16, x, y, 1, 1);
   }
   ctx.globalAlpha = 1;
   const diameter = particleSize / unit;
@@ -232,12 +291,25 @@ function draw(canvas, index, time, alternate, mini = false) {
   haze.addColorStop(1, accent + "00");
   ctx.fillStyle = haze;
   ctx.fillRect(-2, -2, 4, 4);
-  const cy = Math.cos(yaw),
-    sy = Math.sin(yaw),
-    cp = Math.cos(tilt),
-    sp = Math.sin(tilt);
-  const rs = lens.radius * (1 + lens.strengthGain * state);
+  function paint(x, y, color, opacity, scale) {
+    const size = diameter * scale;
+    ctx.globalAlpha = opacity;
+    ctx.drawImage(
+      atlas,
+      sphereSprite(color),
+      0,
+      16,
+      16,
+      x - size / 2,
+      y - size / 2,
+      size,
+      size,
+    );
+  }
+  accents(paint);
+  const { cy, sy, cp, sp } = view;
   const count = grains.length + (mini ? 0 : satelliteDots);
+  let priorOrbit;
   for (let i = 0; i < count; i++) {
     const satellite = i >= grains.length;
     const seedIndex = satellite
@@ -258,28 +330,50 @@ function draw(canvas, index, time, alternate, mini = false) {
     const grain = grains[seedIndex],
       light = grain[3];
     const secondary = !satellite && vortex && i % 4 === 3;
-    const [px, py, pz, shade, tint, airborne, alpha = 1] = satellite
-      ? satellitePoint(
-          grain,
-          globe(grain, seedIndex),
-          i % 8,
-          satelliteTime,
-          state,
-        )
-      : study.form(
-          secondary ? grains[i - 1] : grain,
-          i,
-          time,
-          state,
-          mini ? 0 : inflow,
-        );
+    const point =
+      secondary && !mini
+        ? priorOrbit
+        : satellite
+          ? satellitePoint(
+              grain,
+              globe(grain, seedIndex),
+              i % 8,
+              satelliteTime,
+              state,
+            )
+          : study.form(
+              secondary ? grains[i - 1] : grain,
+              i,
+              clock,
+              state,
+              view,
+            );
+    if (vortex && !satellite) priorOrbit = point;
+    const [px, py, pz, shade, tint, airborne, alpha = 1] = point;
     const depth = pz * cy - px * sy;
     let x = px * cy + pz * sy - center[0];
     let y = py * cp - depth * sp - center[1];
     const cameraDepth = depth * cp + py * sp;
     let z = shade + 0.55 * cameraDepth;
+    let color = tint;
+    if (study.form === globe && !satellite) {
+      const sun = -0.82 * x - 0.38 * y + 0.3 * cameraDepth;
+      const day = Math.max(0, Math.min(1, (sun + 0.22) / 0.38));
+      const city = shade > 0 && light > 0.75 - 0.18 * detail;
+      visibility *=
+        (city ? 1 : 0.13 + 0.87 * day) *
+        Math.max(0, Math.min(1, (cameraDepth + 0.18) / 0.24));
+      if (city) {
+        if (day < 0.5) color = palette.city;
+        z += 1 - day;
+      }
+    }
     if (vortex) {
-      const separation = Math.hypot(x, y);
+      // Project the orbital tangent onto the viewing direction.
+      const shift = (x * cp) / Math.sqrt(px * px + pz * pz);
+      color = diskColor(tint + 0.19 * shift);
+      z += 0.44 * shift;
+      const separation = Math.sqrt(x * x + y * y);
       const sourceAngle = Math.atan2(separation, cameraDepth);
       // An aligned, strongly bent image sweeps around the rim faster than
       // a single point can resolve. Feather that crossing during infall.
@@ -292,7 +386,7 @@ function draw(canvas, index, time, alternate, mini = false) {
       }
       const sweep = secondary ? tau - sourceAngle : sourceAngle;
       const impact = imageRadius(
-        Math.hypot(separation, cameraDepth),
+        Math.sqrt(separation * separation + cameraDepth * cameraDepth),
         sweep,
         rs,
       );
@@ -313,8 +407,11 @@ function draw(canvas, index, time, alternate, mini = false) {
     if (mix < 1) {
       const startX = origin[offset] / unit;
       const startY = origin[offset + 1] / unit;
-      x = startX + (x - startX) * mix;
-      y = startY + (y - startY) * mix;
+      const dx = x - startX,
+        dy = y - startY;
+      const bend = (0.48 + 0.65 * grain[2]) * mix * (1 - mix);
+      x = startX + dx * mix - dy * bend;
+      y = startY + dy * mix + dx * bend;
       opacity = origin[offset + 2] + (opacity - origin[offset + 2]) * mix;
     }
     if (!mini) {
@@ -323,16 +420,12 @@ function draw(canvas, index, time, alternate, mini = false) {
       positions[offset + 2] = opacity;
     }
     if (!opacity) continue;
-    const sphere = sphereSprite(
-      tint ?? (light > 0.91 ? palette.highlight : accent),
-    );
-    ctx.globalAlpha = opacity;
-    ctx.drawImage(
-      sphere,
-      x - diameter / 2,
-      y - diameter / 2,
-      diameter,
-      diameter,
+    paint(
+      x,
+      y,
+      color ?? (light > 0.91 ? palette.highlight : accent),
+      opacity,
+      mini ? 1 : 1.08 + 0.22 * cameraDepth + 0.12 * light,
     );
   }
   ctx.globalAlpha = 1;
@@ -382,9 +475,13 @@ function animate(now) {
       const elapsed = Math.min(now - last, 100) / 1000;
       if (studies[index].form === globe && alternate && actionBlend() === 1)
         satelliteTime += elapsed;
+      if (studies[index].form === chip && alternate && actionBlend() === 1)
+        chipCycle = (chipCycle + elapsed * circuit.speed) % 1;
       if (studies[index].form === horizon && alternate)
         inflow += (elapsed * actionBlend()) / lens.feedingPeriod;
       time += elapsed;
+      // Dragging holds the stellar surface and its flares, not the orbits.
+      if (!drag || studies[index].form !== library) sunTime += elapsed;
       if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
     }
     last = now;
@@ -486,6 +583,7 @@ function toggleAction() {
     studies[index].form === chip
   ) {
     blendFrom = actionBlend();
+    if (studies[index].form === chip) chipCycle = 0;
     if (studies[index].form === globe && blendFrom === 0) satelliteTime = 0;
     if (studies[index].form === horizon && blendFrom === 0) inflow = 0;
     blendStart = time;
