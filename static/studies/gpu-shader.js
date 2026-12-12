@@ -19,9 +19,9 @@ struct View {
   size:vec2f, unit:f32, diameter:f32,
   time:f32, state:f32, cy:f32, sy:f32,
   scene:u32, mini:u32, satelliteDots:u32, morph:f32,
-  accent:vec4f,
+  accent:vec3f, sunTime:f32,
   center:vec2f, detail:f32, baseCount:u32,
-  inflow:f32, cp:f32, sp:f32, lines:u32,
+  inflow:f32, cp:f32, sp:f32, accentCount:u32,
 }
 struct Seed { grain:vec4f, home:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
@@ -166,10 +166,11 @@ fn satellite(s:Seed, corner:u32)->Dot {
     case 3u: { dot=wave(g,i); }
     case 5u: {
       let local=mix(s.cloud.xyz,s.body.xyz,v.state);
-      let angle=s.body.w-v.time*s.cloud.w+local.z;
+      let t=select(v.time,v.sunTime,g.w<${solarCoreFraction});
+      let angle=s.body.w-t*s.cloud.w+local.z;
       let pos=vec3f(local.x*cos(angle),local.y,local.x*sin(angle));
       if g.w<${solarCoreFraction} {
-        let cell=sin(13.*s.body.z+v.time+3.*sin(38.*local.y-.7*v.time));
+        let cell=sin(13.*s.body.z+t+3.*sin(38.*local.y-.7*t));
         let sun=mix(${color(palette.corona)},${color(palette.sun)},saturate(cell+1.));
         dot=Dot(vec4f(pos*(1.+.031*cell),.42+.5*cell),vec4f(mix(sun,${color(palette.diskHot)},max(0.,cell)),1));
       } else {
@@ -189,17 +190,17 @@ fn satellite(s:Seed, corner:u32)->Dot {
       }
     }
     default: {
-      let point=select(s.exploded,s.assembled,v.state>=1.);
+      let point=s.exploded;
       dot.pos=vec4f(mix(s.exploded.xyz,s.assembled.xyz,v.state),g.w*.4);
       dot.color=vec4f(${color(palette.chipBoard)},1);
       if point.w== -2. {dot.color=vec4f(${color(palette.chipPin)},1);}
       if point.w== -3. {
-        let glow=max(0.,1.-fract(v.time*${circuit.speed}-${circuit.transfer})/.32);
+        let glow=select(0.,max(0.,1.-(v.time-${circuit.die})/.32),v.time>=${circuit.die});
         dot.color=vec4f(mix(${color(palette.chipPackage)},${color(palette.chipCurrent)},glow),1);
         dot.pos.w+=glow;
       }
       if point.w>=0. {
-        let pulse=max(0.,1.-fract(v.time*${circuit.speed}-point.w)/${circuit.pulseWidth});
+        let pulse=select(0.,max(0.,1.-(v.time-point.w)/${circuit.pulseWidth}),v.time>=point.w);
         dot.pos.w=-.15+1.6*pulse;
         dot.color=vec4f(select(${color(palette.chipTrace)},${color(palette.chipCurrent)},pulse>.12),1);
       }
@@ -251,7 +252,7 @@ fn satellite(s:Seed, corner:u32)->Dot {
 
 // The same output buffer is bound as a read-only vertex-stage resource.
 @group(0) @binding(5) var<storage,read> particles:array<Dot>;
-@group(0) @binding(6) var<storage,read> curves:array<Dot>;
+@group(0) @binding(6) var<storage,read> accents:array<Dot>;
 struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) color:vec4f }
 @vertex fn sprite(@builtin(vertex_index) vertex:u32,@builtin(instance_index) i:u32)->Vertex {
   let corners=array<vec2f,4>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(1,1));
@@ -260,27 +261,22 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   if i<${starCount}u {
     let star=seeds[i].grain;
     var xy=(star.xy/tau-.5)*v.size;
-    var stretch=uv;
     if v.scene==0u {
       let r=max(1.,length(xy));
       let ring=2.598*${lens.radius}*(1.+${lens.strengthGain}*v.state)*v.unit;
       let axis=xy/r;
-      let warp=ring/r;
       xy+=axis*(.5*sqrt(r*r+4.*ring*ring)-.5*r)*v.morph;
-      stretch=axis*uv.x+vec2f(-axis.y,axis.x)*uv.y*(1.+min(6.,warp*warp)*v.morph);
     }
-    let pos=(xy*2.+stretch*1.35)/v.size*vec2f(1,-1);
+    let pos=(xy*2.+uv*1.35)/v.size*vec2f(1,-1);
     return Vertex(vec4f(pos,0,1),uv,vec4f(.59,.68,.65,select(.25,.5,star.z>.9)));
   }
   let index=i-${starCount}u;
-  if index<v.lines {
-    let line=curves[index];
-    let d=line.pos.zw-line.pos.xy;
-    let normal=vec2f(-d.y,d.x)/max(.00001,length(d));
-    let xy=select(line.pos.xy,line.pos.zw,uv.x>0.)*v.unit+.75*uv.y*normal;
-    return Vertex(vec4f(xy*vec2f(2,-2)/v.size,0,1),vec2f(0,uv.y),line.color);
+  var p:Dot;
+  if index<v.accentCount {
+    p=accents[index];
+  } else {
+    p=particles[index-v.accentCount];
   }
-  let p=particles[index-v.lines];
   let pixel=v.size*.5+p.pos.xy+uv*v.diameter*.5*p.pos.w;
   return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,p.color);
 }
@@ -300,16 +296,6 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   let xy=(in.uv-.5)*v.size/v.unit;
   let radius=length(xy);
   let haze=.09*max(0.,1.-radius/1.7);
-  var skyColor=vec4f(v.accent.rgb*haze,haze);
-  if v.scene==0u || v.scene==2u {
-    let disk=v.scene==0u;
-    let rim=select(1.,2.598*${lens.radius}*(1.+${lens.strengthGain}*v.state),disk);
-    let d=abs(radius-rim)*v.unit;
-    let light=select(${color(palette.ocean)},${color(palette.diskWarm)},disk);
-    let strength=select(.52-.33*xy.x-.14*xy.y,.83+.17*xy.x,disk);
-    let glow=smoothstep(.72,1.,v.morph)*saturate(strength)*(.7*(1.-smoothstep(.15,1.,d))+.24/(1.+.15*d*d));
-    skyColor=mix(skyColor,vec4f(light,1),glow);
-  }
-  return skyColor;
+  return vec4f(v.accent.rgb*haze,haze);
 }
 `;

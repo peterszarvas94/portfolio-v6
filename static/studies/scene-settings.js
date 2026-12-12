@@ -32,7 +32,13 @@ export const lens = {
   feedingPeriod: 6,
   crossingWidth: 0.32,
 };
-export const circuit = { speed: 0.6, pulseWidth: 0.22, transfer: 0.15 };
+// One cycle runs from the board edge through the pins, then out across the die.
+export const circuit = {
+  speed: 0.6,
+  pins: 0.42,
+  die: 0.58,
+  pulseWidth: 0.16,
+};
 
 export function rgbChannels(hex) {
   return hex

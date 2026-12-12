@@ -2,7 +2,7 @@ import { solarSeed, chipPoint, globe } from "./forms.js";
 import { paths } from "./schwarzschild.js";
 import { shader } from "./gpu-shader.js";
 import { rgbChannels, starCount } from "./scene-settings.js";
-import { segments } from "./filaments.js";
+import { accents } from "./accents.js";
 
 export async function createRenderer(grains, launchSites, studies, onFailure) {
   const adapter = await navigator.gpu.requestAdapter();
@@ -63,8 +63,8 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
     const seeds = upload(data),
       rays = upload(paths);
     const bytesPerDot = 32;
-    const curves = device.createBuffer({
-      size: segments.byteLength,
+    const accentBuffer = device.createBuffer({
+      size: accents.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     const baseCount = (grains.length * 3) / 4;
@@ -107,7 +107,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           [0, uniforms],
           [1, seeds],
           [5, dots],
-          [6, curves],
+          [6, accentBuffer],
         ]),
       };
     }
@@ -148,7 +148,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           mini,
           mix,
           center,
-          lines,
+          accentCount,
         },
       ) {
         try {
@@ -174,15 +174,22 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           integers[10] = satelliteDots;
           values[11] = mix;
           values.set(colors[index], 12);
+          values[15] = camera.sunTime;
           values.set(center, 16);
           values[18] = detail;
           integers[19] = baseCount;
           values[20] = camera.inflow;
           values[21] = camera.cp;
           values[22] = camera.sp;
-          integers[23] = lines;
-          if (lines)
-            device.queue.writeBuffer(curves, 0, segments, 0, lines * 8);
+          integers[23] = accentCount;
+          if (accentCount)
+            device.queue.writeBuffer(
+              accentBuffer,
+              0,
+              accents,
+              0,
+              accentCount * 8,
+            );
           device.queue.writeBuffer(uniforms, 0, values);
           const encoder = device.createCommandEncoder();
           const simulation = encoder.beginComputePass();
@@ -208,7 +215,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           pass.draw(3);
           pass.setPipeline(sprites);
           pass.setBindGroup(0, stream.rendering);
-          pass.draw(4, starCount + lines + count);
+          pass.draw(4, starCount + accentCount + count);
           pass.end();
           device.queue.submit([encoder.finish()]);
         } catch (error) {

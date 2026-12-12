@@ -7,8 +7,9 @@ import {
 } from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
+export const sun = { orbit: 0, size: 0.3, phase: 0, speed: 0.11 };
 const solarBodies = [
-  { orbit: 0, size: 0.3, phase: 0, speed: 0.11 },
+  sun,
   { orbit: 0.55, size: 0.026, phase: 0.5, speed: 0.76 },
   { orbit: 1.04, size: 0.094, phase: -0.06, speed: 0.32 },
   { orbit: 1.5, size: 0.06, phase: 5.3, speed: 0.13 },
@@ -60,8 +61,9 @@ export function solarSeed(grain) {
   solarSeeds.set(grain, seed);
   return seed;
 }
-export function library(grain, i, t, progress, view) {
+export function library(grain, i, orbitTime, progress, view) {
   const { cloud, body } = solarSeed(grain);
+  const t = grain[3] < solarCoreFraction ? view.sunTime : orbitTime;
   const angle =
     body[3] - t * cloud[3] + cloud[2] + (body[2] - cloud[2]) * progress;
   const radius = cloud[0] + (body[0] - cloud[0]) * progress;
@@ -366,13 +368,6 @@ function tracePoint(pin, fraction) {
     u * Math.sin(turn) + v * Math.cos(turn),
   ];
 }
-// Endpoints of the same 28 vertical contacts sampled by chipPoint.
-export const contacts = Array.from({ length: 28 }, (_, pin) => {
-  const [x, z] = tracePoint(pin, 1);
-  return [chipPlates[0].height, chipPlates[1].height, chipContactHeight].map(
-    (h) => chipPosition(x, z, h),
-  );
-});
 // Center the silhouette of both plates, including when viewed edge-on.
 export function chipCenter(yaw, pitch, state) {
   const cy = Math.cos(yaw),
@@ -413,11 +408,10 @@ export function chipPoint([a, b, r], i, assembled) {
     const pin = Math.floor((28 * a) / tau);
     const contact = feature === 10;
     [x, z] = tracePoint(pin, contact ? 1 : r);
-    phase = contact ? 4 : 4 * r;
+    phase = circuit.pins * r;
     if (contact) {
-      height +=
-        ((assembled ? chipContactHeight : chipPlates[1].height) - height) * r;
-      phase += circuit.transfer * r;
+      if (assembled) height += (chipContactHeight - height) * r;
+      phase = circuit.pins + (circuit.die - circuit.pins) * r;
     }
   } else if (upper && feature < 14) {
     const pin = Math.floor((16 * a) / tau),
@@ -425,7 +419,7 @@ export function chipPoint([a, b, r], i, assembled) {
     const [u, v] = dieTraces[pin % 4](r);
     x = u * Math.cos(turn) - v * Math.sin(turn);
     z = u * Math.sin(turn) + v * Math.cos(turn);
-    phase = 4 + circuit.transfer + r;
+    phase = circuit.die + (1 - circuit.pulseWidth - circuit.die) * r;
   } else if (upper && feature !== 18) {
     phase = -3;
   } else if (feature === 9 || feature === 18) {
@@ -435,18 +429,18 @@ export function chipPoint([a, b, r], i, assembled) {
   }
   return (layout[i] = [...chipPosition(x, z, height), phase]);
 }
-export function chip(grain, i, t, state) {
+export function chip(grain, i, cycle, state) {
   const open = chipPoint(grain, i, false),
     closed = chipPoint(grain, i, true);
-  const phase = state === 1 ? closed[3] : open[3];
-  const cycle = t * circuit.speed - phase;
+  const phase = open[3];
   const pulse =
-    phase < 0
+    phase < 0 || cycle < phase
       ? 0
-      : Math.max(0, 1 - (cycle - Math.floor(cycle)) / circuit.pulseWidth);
-  const arrival = t * circuit.speed - circuit.transfer;
+      : Math.max(0, 1 - (cycle - phase) / circuit.pulseWidth);
   const glow =
-    phase === -3 ? Math.max(0, 1 - (arrival - Math.floor(arrival)) / 0.32) : 0;
+    phase === -3 && cycle >= circuit.die
+      ? Math.max(0, 1 - (cycle - circuit.die) / 0.32)
+      : 0;
   const tint =
     phase === -3
       ? glow > 0.42

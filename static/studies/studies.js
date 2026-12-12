@@ -9,10 +9,16 @@ import {
   chip,
   chipCenter,
 } from "./forms.js";
-import { palette, satellites, lens, starCount } from "./scene-settings.js";
+import {
+  palette,
+  satellites,
+  lens,
+  starCount,
+  circuit,
+} from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
-import { filaments } from "./filaments.js";
+import { accentDots } from "./accents.js";
 
 const versionSelect = document.querySelector("#portfolio-version");
 versionSelect.addEventListener("change", () => {
@@ -130,6 +136,8 @@ let blendFrom = 0,
 // Radial travel stops when weakened. The orbital clock keeps running.
 let inflow = 0;
 let satelliteTime = 0;
+let sunTime = 0;
+let chipCycle = 0;
 
 function actionBlend() {
   const target = Number(alternate);
@@ -196,6 +204,15 @@ function draw(canvas, index, time, alternate, mini = false) {
       ? actionBlend()
       : Number(alternate);
   const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
+  // Negative phase keeps every trace dark until both plates make contact.
+  const clock =
+    study.form === chip
+      ? alternate && state === 1
+        ? chipCycle
+        : -1
+      : study.form === globe
+        ? satelliteTime
+        : time;
   const particleSize = mini ? 1 : 1.9;
   const detail = mini ? 0 : Math.max(0, (zoom - 1) / (maxZoom - 1));
   const rs = lens.radius * (1 + lens.strengthGain * state);
@@ -214,22 +231,25 @@ function draw(canvas, index, time, alternate, mini = false) {
     state,
     fade: fade * fade * (3 - 2 * fade),
     inflow: mini ? 0 : inflow,
+    sunTime: mini ? 0 : sunTime,
     satelliteTime,
     interference:
       study.form === waveform ? Math.max(0, Math.cos(0.42 * time)) ** 6 : 0,
   };
-  const curves = (ctx) =>
-    mini || !fade ? 0 : filaments(ctx, study.slug, view, launchSites, grains);
+  const accents = (paint) =>
+    mini || !fade
+      ? 0
+      : accentDots(paint, study.slug, view, launchSites, grains);
   if (gpu) {
     gpu.draw(canvas, {
-      lines: curves(null),
+      accentCount: accents(null),
       w,
       h,
       unit,
       particleSize,
       detail,
       index,
-      time: study.form === globe ? satelliteTime : time,
+      time: clock,
       state,
       view,
       mini,
@@ -246,7 +266,7 @@ function draw(canvas, index, time, alternate, mini = false) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const accent = study.color;
-  const rim = vortex ? 2.598 * rs : 1;
+  const rim = 2.598 * rs;
   for (const [a, b, size] of stars) {
     ctx.globalAlpha = size > 0.9 ? 0.6 : 0.32;
     let x = (a / tau) * w,
@@ -271,17 +291,22 @@ function draw(canvas, index, time, alternate, mini = false) {
   haze.addColorStop(1, accent + "00");
   ctx.fillStyle = haze;
   ctx.fillRect(-2, -2, 4, 4);
-  if (vortex || study.form === globe) {
-    ctx.beginPath();
-    ctx.arc(0, 0, rim, 0, tau);
-    ctx.strokeStyle = vortex ? palette.diskWarm : palette.ocean;
-    for (const width of [9, 4, 1]) {
-      ctx.lineWidth = width / unit;
-      ctx.globalAlpha = (view.fade * (vortex ? 0.72 : 0.46)) / (width * 1.15);
-      ctx.stroke();
-    }
+  function paint(x, y, color, opacity, scale) {
+    const size = diameter * scale;
+    ctx.globalAlpha = opacity;
+    ctx.drawImage(
+      atlas,
+      sphereSprite(color),
+      0,
+      16,
+      16,
+      x - size / 2,
+      y - size / 2,
+      size,
+      size,
+    );
   }
-  curves(ctx);
+  accents(paint);
   const { cy, sy, cp, sp } = view;
   const count = grains.length + (mini ? 0 : satelliteDots);
   let priorOrbit;
@@ -316,7 +341,13 @@ function draw(canvas, index, time, alternate, mini = false) {
               satelliteTime,
               state,
             )
-          : study.form(secondary ? grains[i - 1] : grain, i, time, state, view);
+          : study.form(
+              secondary ? grains[i - 1] : grain,
+              i,
+              clock,
+              state,
+              view,
+            );
     if (vortex && !satellite) priorOrbit = point;
     const [px, py, pz, shade, tint, airborne, alpha = 1] = point;
     const depth = pz * cy - px * sy;
@@ -389,23 +420,12 @@ function draw(canvas, index, time, alternate, mini = false) {
       positions[offset + 2] = opacity;
     }
     if (!opacity) continue;
-    const sphere = sphereSprite(
+    paint(
+      x,
+      y,
       color ?? (light > 0.91 ? palette.highlight : accent),
-    );
-    const size = mini
-      ? diameter
-      : diameter * (1.08 + 0.22 * cameraDepth + 0.12 * light);
-    ctx.globalAlpha = opacity;
-    ctx.drawImage(
-      atlas,
-      sphere,
-      0,
-      16,
-      16,
-      x - size / 2,
-      y - size / 2,
-      size,
-      size,
+      opacity,
+      mini ? 1 : 1.08 + 0.22 * cameraDepth + 0.12 * light,
     );
   }
   ctx.globalAlpha = 1;
@@ -455,9 +475,13 @@ function animate(now) {
       const elapsed = Math.min(now - last, 100) / 1000;
       if (studies[index].form === globe && alternate && actionBlend() === 1)
         satelliteTime += elapsed;
+      if (studies[index].form === chip && alternate && actionBlend() === 1)
+        chipCycle = (chipCycle + elapsed * circuit.speed) % 1;
       if (studies[index].form === horizon && alternate)
         inflow += (elapsed * actionBlend()) / lens.feedingPeriod;
       time += elapsed;
+      // Dragging holds the stellar surface and its flares, not the orbits.
+      if (!drag || studies[index].form !== library) sunTime += elapsed;
       if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
     }
     last = now;
@@ -559,6 +583,7 @@ function toggleAction() {
     studies[index].form === chip
   ) {
     blendFrom = actionBlend();
+    if (studies[index].form === chip) chipCycle = 0;
     if (studies[index].form === globe && blendFrom === 0) satelliteTime = 0;
     if (studies[index].form === horizon && blendFrom === 0) inflow = 0;
     blendStart = time;
