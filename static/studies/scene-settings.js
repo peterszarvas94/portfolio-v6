@@ -1,12 +1,13 @@
 export const solarCoreFraction = 0.66;
+export const starCount = 200;
 
 // Canvas uses the hex colors directly. WebGPU converts them once at startup.
 export const palette = {
   atlasIce: "#daeaff",
-  diskHot: "#fff5ce",
-  diskWarm: "#e5bf83",
-  diskCool: "#b38959",
-  diskEdge: "#88725b",
+  diskHot: "#fffbea",
+  diskWarm: "#ffce81",
+  diskCool: "#d67a41",
+  diskEdge: "#815044",
   waveCrest: "#f4fbff",
   waveMiddle: "#5ea4fb",
   waveTrough: "#776ed6",

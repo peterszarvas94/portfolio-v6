@@ -3,6 +3,7 @@ import {
   lens,
   circuit,
   solarCoreFraction,
+  starCount,
   rgbChannels,
 } from "./scene-settings.js";
 import { rayGrid } from "./schwarzschild.js";
@@ -16,11 +17,11 @@ export const shader = `
 const tau=6.28318530718;
 struct View {
   size:vec2f, unit:f32, diameter:f32,
-  time:f32, state:f32, yaw:f32, pitch:f32,
+  time:f32, state:f32, cy:f32, sy:f32,
   scene:u32, mini:u32, satelliteDots:u32, morph:f32,
   accent:vec4f,
   center:vec2f, detail:f32, baseCount:u32,
-  inflow:f32,
+  inflow:f32, cp:f32, sp:f32,
 }
 struct Seed { grain:vec4f, home:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
@@ -35,21 +36,13 @@ fn lens(radius:f32, sweep:f32, rs:f32)->f32 {
   let step=tau/${rayGrid.angleSteps}.0;
   if sweep<step {return radius*sin(sweep);}
   let row=min(u32(sweep/step),${rayGrid.angleSteps - 1}u);
-  let stride=${rayGrid.impactSteps + 1}u;
-  let offset=row*stride;
-  let weight=clamp(sweep/step-f32(row),0.,1.);
-  var lo=0u;
-  var hi=${rayGrid.impactSteps}u;
-  let inverseRadius=rs/radius;
-  while hi-lo>1u {
-    let mid=(lo+hi)/2u;
-    let sample=mix(rays[offset+mid],rays[offset+stride+mid],weight);
-    if sample>inverseRadius {lo=mid;} else {hi=mid;}
-  }
-  let left=mix(rays[offset+lo],rays[offset+stride+lo],weight);
-  let right=mix(rays[offset+hi],rays[offset+stride+hi],weight);
-  let fraction=clamp((left-inverseRadius)/max(left-right,1e-8),0.,1.);
-  return rs*${rayGrid.maxImpact}.0*(f32(lo)+fraction)/${rayGrid.impactSteps}.0;
+  let stride=${rayGrid.radiusSteps + 1}u;
+  let sample=min(${rayGrid.radiusSteps}.0,radius/rs*${rayGrid.radiusSteps / rayGrid.maxImpact}.0);
+  let col=min(u32(sample),stride-2u);
+  let i=row*stride+col;
+  let j=i+stride;
+  let t=sample-f32(col);
+  return rs*mix(mix(rays[i],rays[i+1u],t),mix(rays[j],rays[j+1u],t),sweep/step-f32(row));
 }
 
 fn horizon(g:vec4f)->Dot {
@@ -72,12 +65,13 @@ fn horizon(g:vec4f)->Dot {
   let diskRadius=radius+band*(.037*lane+.035*ripple+.009*sin(g.y));
   let orbit=diskRadius+v.state*${lens.radius}*${lens.strengthGain}*(1.-band);
   let heat=1.-band+.13*ripple;
-  var color=${color(palette.diskEdge)};
-  if heat>.86 {color=${color(palette.diskHot)};}
-  else if heat>.58 {color=${color(palette.diskWarm)};}
-  else if heat>.28 {color=${color(palette.diskCool)};}
+  let shift=(cos(phase)*v.cy+sin(phase)*v.sy)*v.cp;
+  let t=3.*(heat+.19*shift);
+  var color=mix(${color(palette.diskEdge)},${color(palette.diskCool)},saturate(t));
+  color=mix(color,${color(palette.diskWarm)},saturate(t-1.));
+  color=mix(color,${color(palette.diskHot)},saturate(t-2.));
   let alpha=min(min(1.,abs(handoff)/.12),min((1.-age)*16.,select(1.,age*20.,trip>0.)));
-  return Dot(vec4f(orbit*cos(phase),.014*sin(g.y)+.01*ripple,orbit*sin(phase),heat*.55+g.w*.12),vec4f(color,alpha));
+  return Dot(vec4f(orbit*cos(phase),.014*sin(g.y)+.01*ripple,orbit*sin(phase),heat*.55+g.w*.12+.44*shift),vec4f(color,alpha));
 }
 
 fn gravity(g:vec4f)->vec4f {
@@ -104,8 +98,9 @@ fn wave(g:vec4f,i:u32)->Dot {
     h=mix(freeHeight,h,v.state);
   }
   let d=.97*z-.24*x;
-  var color=${color(palette.waveTrough)};
-  if h>.18 {color=${color(palette.waveCrest)};} else if h>-.08 {color=${color(palette.waveMiddle)};}
+  let level=.84+3.6*h;
+  var color=mix(${color(palette.waveTrough)},${color(palette.waveMiddle)},saturate(level));
+  color=mix(color,${color(palette.waveCrest)},saturate(level-1.));
   return Dot(vec4f(.97*x+.24*z,.34*d-.94*h,.94*d+.34*h,-.38+1.45*(h+.5)),vec4f(color,1));
 }
 
@@ -140,6 +135,10 @@ fn satellite(s:Seed, corner:u32)->Dot {
   }
   let s=seeds[i];
   let g=s.grain;
+  if (visibility==0. && v.morph>=1.) || (v.mini!=0u && g.w<.5) {
+    dots[n]=Dot(vec4f(0),vec4f(0));
+    return;
+  }
   let secondary=v.scene==0u && i%4u==3u;
   let rs=${lens.radius}*(1.+${lens.strengthGain}*v.state);
   var dot=Dot(vec4f(0),vec4f(select(v.accent.rgb,${color(palette.highlight)},g.w>.91),1));
@@ -172,9 +171,9 @@ fn satellite(s:Seed, corner:u32)->Dot {
     }
   }
   let p=dot.pos;
-  let depth=p.z*cos(v.yaw)-p.x*sin(v.yaw);
-  var xy=vec2f(p.x*cos(v.yaw)+p.z*sin(v.yaw),p.y*cos(v.pitch)-depth*sin(v.pitch))-v.center;
-  let camera=depth*cos(v.pitch)+p.y*sin(v.pitch);
+  let depth=p.z*v.cy-p.x*v.sy;
+  var xy=vec2f(p.x*v.cy+p.z*v.sy,p.y*v.cp-depth*v.sp)-v.center;
+  let camera=depth*v.cp+p.y*v.sp;
   var shade=p.w+.55*camera;
   if v.scene==0u {
     let dist=length(xy);
@@ -192,8 +191,8 @@ fn satellite(s:Seed, corner:u32)->Dot {
   }
   var alpha=visibility;
   if v.scene==0u {alpha*=dot.color.a;}
-  if (dot.color.a<0. && camera<0. && length(xy)<1.) || (v.mini!=0u && g.w<.5) {alpha=0.;}
-  dot.pos=vec4f(xy*v.unit,shade,1);
+  if dot.color.a<0. && camera<0. && length(xy)<1. {alpha=0.;}
+  dot.pos=vec4f(xy*v.unit,shade,select(1.08+.22*camera+.12*g.w,1.,v.mini!=0u));
   dot.color.a=alpha*clamp(.43+.45*dot.pos.z+.23*g.w,.09,1.);
   if v.morph<1. {
     dot.pos=mix(origins[n].pos,dot.pos,v.morph);
@@ -208,14 +207,20 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
 @vertex fn sprite(@builtin(vertex_index) vertex:u32,@builtin(instance_index) i:u32)->Vertex {
   let corners=array<vec2f,4>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(1,1));
   let uv=corners[vertex];
-  let p=particles[i];
-  let pixel=v.size*.5+p.pos.xy+uv*v.diameter*.5;
+  // Draw the same fixed stars as Canvas instead of hashing every sky pixel.
+  if i<${starCount}u {
+    let star=seeds[i].grain;
+    let pos=(star.xy/tau*2.-1.+uv*1.35/v.size)*vec2f(1,-1);
+    return Vertex(vec4f(pos,0,1),uv,vec4f(.59,.68,.65,select(.25,.5,star.z>.9)));
+  }
+  let p=particles[i-${starCount}u];
+  let pixel=v.size*.5+p.pos.xy+uv*v.diameter*.5*p.pos.w;
   return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,p.color);
 }
 @fragment fn paint(in:Vertex)->@location(0) vec4f {
-  let r=length(in.uv);
-  let alpha=in.color.a*(1.-smoothstep(.72,1.,r));
-  let light=.42*(1.-smoothstep(0.,.7,length(in.uv+vec2f(.3))));
+  let r=dot(in.uv,in.uv);
+  let alpha=in.color.a*(1.-smoothstep(.46,1.,r));
+  let light=.85*(1.-smoothstep(0.,.25,r));
   return vec4f(mix(in.color.rgb,vec3f(1),light)*alpha,alpha);
 }
 
@@ -227,11 +232,6 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
 @fragment fn sky(in:Vertex)->@location(0) vec4f {
   let xy=(in.uv-.5)*v.size/v.unit;
   let haze=.09*max(0.,1.-length(xy)/1.7);
-  let grid=in.uv*vec2f(20,10);
-  let cell=floor(grid);
-  let noise=fract(sin(vec2f(dot(cell,vec2f(127.1,311.7)),dot(cell,vec2f(269.5,183.3))))*43758.5453);
-  let star=length((fract(grid)-noise)*v.size/vec2f(20,10));
-  var ink=.35*(1.-smoothstep(.2,.8,star));
-  return vec4f(v.accent.rgb*haze*(1.-ink)+vec3f(.60,.66,.64)*ink,haze*(1.-ink)+ink);
+  return vec4f(v.accent.rgb*haze,haze);
 }
 `;

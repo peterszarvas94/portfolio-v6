@@ -1,5 +1,6 @@
 import {
   horizon,
+  diskColor,
   library,
   gravity,
   globe,
@@ -8,7 +9,7 @@ import {
   chip,
   chipCenter,
 } from "./forms.js";
-import { palette, satellites, lens } from "./scene-settings.js";
+import { palette, satellites, lens, starCount } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -116,7 +117,7 @@ for (let start = 0; start < grains.length; start += satellites.stride) {
 }
 const satelliteDots = launchSites.length * 8;
 let gpu = null;
-const stars = grains.slice(0, 200);
+const stars = grains.slice(0, starCount);
 const number = (i) => String(i + 1).padStart(2, "0");
 const positions = new Float32Array((grains.length + satelliteDots) * 3);
 let origin = null,
@@ -139,17 +140,21 @@ function actionBlend() {
   );
 }
 
+// Keep all 128 gradient shades and the solid scene colors on one texture.
+const atlas = document.createElement("canvas");
+atlas.width = 16 * 160;
+atlas.height = 16;
 const sphereSprites = new Map();
 function sphereSprite(color) {
   if (sphereSprites.has(color)) return sphereSprites.get(color);
-  const sprite = document.createElement("canvas");
-  sprite.width = sprite.height = 16;
-  const ctx = sprite.getContext("2d");
-  const light = ctx.createRadialGradient(5, 5, 0, 8, 8, 8);
+  const sprite = sphereSprites.size * 16;
+  const ctx = atlas.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, sprite, 0);
+  const light = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
   light.addColorStop(0, "#fff");
-  light.addColorStop(0.4, color);
-  light.addColorStop(0.8, color);
-  light.addColorStop(1, "#243038");
+  light.addColorStop(0.5, color);
+  light.addColorStop(0.68, color);
+  light.addColorStop(1, "transparent");
   ctx.fillStyle = light;
   ctx.beginPath();
   ctx.arc(8, 8, 8, 0, tau);
@@ -221,7 +226,18 @@ function draw(canvas, index, time, alternate, mini = false) {
   const accent = study.color;
   for (const [a, b, size] of stars) {
     ctx.globalAlpha = size > 0.9 ? 0.6 : 0.32;
-    ctx.drawImage(sphereSprite("#96ada6"), (a / tau) * w, (b / tau) * h, 1, 1);
+    ctx.drawImage(
+      atlas,
+      sphereSprite("#96ada6"),
+      0,
+      0,
+      16,
+      16,
+      (a / tau) * w,
+      (b / tau) * h,
+      1,
+      1,
+    );
   }
   ctx.globalAlpha = 1;
   const diameter = particleSize / unit;
@@ -238,6 +254,7 @@ function draw(canvas, index, time, alternate, mini = false) {
     sp = Math.sin(tilt);
   const rs = lens.radius * (1 + lens.strengthGain * state);
   const count = grains.length + (mini ? 0 : satelliteDots);
+  let priorOrbit;
   for (let i = 0; i < count; i++) {
     const satellite = i >= grains.length;
     const seedIndex = satellite
@@ -258,28 +275,38 @@ function draw(canvas, index, time, alternate, mini = false) {
     const grain = grains[seedIndex],
       light = grain[3];
     const secondary = !satellite && vortex && i % 4 === 3;
-    const [px, py, pz, shade, tint, airborne, alpha = 1] = satellite
-      ? satellitePoint(
-          grain,
-          globe(grain, seedIndex),
-          i % 8,
-          satelliteTime,
-          state,
-        )
-      : study.form(
-          secondary ? grains[i - 1] : grain,
-          i,
-          time,
-          state,
-          mini ? 0 : inflow,
-        );
+    const point =
+      secondary && !mini
+        ? priorOrbit
+        : satellite
+          ? satellitePoint(
+              grain,
+              globe(grain, seedIndex),
+              i % 8,
+              satelliteTime,
+              state,
+            )
+          : study.form(
+              secondary ? grains[i - 1] : grain,
+              i,
+              time,
+              state,
+              mini ? 0 : inflow,
+            );
+    if (vortex && !satellite) priorOrbit = point;
+    const [px, py, pz, shade, tint, airborne, alpha = 1] = point;
     const depth = pz * cy - px * sy;
     let x = px * cy + pz * sy - center[0];
     let y = py * cp - depth * sp - center[1];
     const cameraDepth = depth * cp + py * sp;
     let z = shade + 0.55 * cameraDepth;
+    let color = tint;
     if (vortex) {
-      const separation = Math.hypot(x, y);
+      // Project the orbital tangent onto the viewing direction.
+      const shift = (x * cp) / Math.sqrt(px * px + pz * pz);
+      color = diskColor(tint + 0.19 * shift);
+      z += 0.44 * shift;
+      const separation = Math.sqrt(x * x + y * y);
       const sourceAngle = Math.atan2(separation, cameraDepth);
       // An aligned, strongly bent image sweeps around the rim faster than
       // a single point can resolve. Feather that crossing during infall.
@@ -292,7 +319,7 @@ function draw(canvas, index, time, alternate, mini = false) {
       }
       const sweep = secondary ? tau - sourceAngle : sourceAngle;
       const impact = imageRadius(
-        Math.hypot(separation, cameraDepth),
+        Math.sqrt(separation * separation + cameraDepth * cameraDepth),
         sweep,
         rs,
       );
@@ -324,15 +351,22 @@ function draw(canvas, index, time, alternate, mini = false) {
     }
     if (!opacity) continue;
     const sphere = sphereSprite(
-      tint ?? (light > 0.91 ? palette.highlight : accent),
+      color ?? (light > 0.91 ? palette.highlight : accent),
     );
+    const size = mini
+      ? diameter
+      : diameter * (1.08 + 0.22 * cameraDepth + 0.12 * light);
     ctx.globalAlpha = opacity;
     ctx.drawImage(
+      atlas,
       sphere,
-      x - diameter / 2,
-      y - diameter / 2,
-      diameter,
-      diameter,
+      0,
+      16,
+      16,
+      x - size / 2,
+      y - size / 2,
+      size,
+      size,
     );
   }
   ctx.globalAlpha = 1;

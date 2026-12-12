@@ -1,4 +1,10 @@
-import { palette, lens, circuit, solarCoreFraction } from "./scene-settings.js";
+import {
+  palette,
+  lens,
+  circuit,
+  solarCoreFraction,
+  rgbChannels,
+} from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
 const solarBodies = [
@@ -62,6 +68,28 @@ export function library(grain, i, t, progress) {
     grain[3] < solarCoreFraction ? 1 : 0.65 + 0.35 * progress,
   ];
 }
+// Quantize only the Canvas sprites so the color cache stays bounded.
+function ramp(...colors) {
+  const stops = colors.map(rgbChannels);
+  const shades = Array.from({ length: 64 }, (_, i) => {
+    const p = (i / 63) * (stops.length - 1);
+    const j = Math.min(stops.length - 2, Math.floor(p));
+    return `rgb(${stops[j].map((c, k) => Math.round(255 * (c + (stops[j + 1][k] - c) * (p - j)))).join(",")})`;
+  });
+  return (t) => shades[Math.round(Math.max(0, Math.min(1, t)) * 63)];
+}
+export const diskColor = ramp(
+  palette.diskEdge,
+  palette.diskCool,
+  palette.diskWarm,
+  palette.diskHot,
+);
+const waveColor = ramp(
+  palette.waveTrough,
+  palette.waveMiddle,
+  palette.waveCrest,
+);
+
 export function horizon([a, b, r, light], i, t, strength, inflow = 0) {
   const start = 3 * lens.radius + 1.18 * r ** 1.6;
   const rim = 1.6 + 0.04 * light;
@@ -96,20 +124,12 @@ export function horizon([a, b, r, light], i, t, strength, inflow = 0) {
     diskRadius + strength * lens.radius * lens.strengthGain * (1 - band);
   const height = 0.014 * Math.sin(b) + 0.01 * ripple;
   const heat = 1 - band + 0.13 * ripple;
-  const tint =
-    heat > 0.86
-      ? palette.diskHot
-      : heat > 0.58
-        ? palette.diskWarm
-        : heat > 0.28
-          ? palette.diskCool
-          : palette.diskEdge;
   return [
     orbit * Math.cos(phase),
     height,
     orbit * Math.sin(phase),
     heat * 0.55 + light * 0.12,
-    tint,
+    heat,
     false,
     Math.min(1, Math.abs(handoff) / 0.12, (1 - age) * 16, trip ? age * 20 : 1),
   ];
@@ -410,12 +430,7 @@ export function waveform([a, b], i, t, harmonized) {
   }
   const depth = 0.97 * z - 0.24 * x;
   const crest = height + 0.5;
-  const tint =
-    height > 0.18
-      ? palette.waveCrest
-      : height > -0.08
-        ? palette.waveMiddle
-        : palette.waveTrough;
+  const tint = waveColor(0.42 + height * 1.8);
   return [
     0.97 * x + 0.24 * z,
     0.34 * depth - 0.94 * height,

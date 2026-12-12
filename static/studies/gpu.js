@@ -1,7 +1,7 @@
 import { solarSeed, chipPoint, globe } from "./forms.js";
 import { paths } from "./schwarzschild.js";
 import { shader } from "./gpu-shader.js";
-import { rgbChannels } from "./scene-settings.js";
+import { rgbChannels, starCount } from "./scene-settings.js";
 
 export async function createRenderer(grains, launchSites, studies, onFailure) {
   const adapter = await navigator.gpu.requestAdapter();
@@ -100,6 +100,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
         ]),
         rendering: group(sprites, [
           [0, uniforms],
+          [1, seeds],
           [5, dots],
         ]),
       };
@@ -153,7 +154,16 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
             ctx.configure({ device, format, alphaMode: "premultiplied" });
           }
           const stream = mini ? thumbnails : main;
-          values.set([w, h, unit, particleSize, time, state, yaw, pitch]);
+          values.set([
+            w,
+            h,
+            unit,
+            particleSize,
+            time,
+            state,
+            Math.cos(yaw),
+            Math.sin(yaw),
+          ]);
           integers[8] = index;
           integers[9] = Number(mini);
           integers[10] = satelliteDots;
@@ -163,6 +173,8 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           values[18] = detail;
           integers[19] = baseCount;
           values[20] = inflow;
+          values[21] = Math.cos(pitch);
+          values[22] = Math.sin(pitch);
           device.queue.writeBuffer(uniforms, 0, values);
           const encoder = device.createCommandEncoder();
           const simulation = encoder.beginComputePass();
@@ -188,7 +200,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           pass.draw(3);
           pass.setPipeline(sprites);
           pass.setBindGroup(0, stream.rendering);
-          pass.draw(4, count);
+          pass.draw(4, starCount + count);
           pass.end();
           device.queue.submit([encoder.finish()]);
         } catch (error) {
