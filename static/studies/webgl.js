@@ -136,7 +136,7 @@ export function createRenderer(canvas, grains, launchSites, studies) {
   const accentBuffer = buffer(accents.byteLength, gl.DYNAMIC_DRAW);
   const highlights = array(accentBuffer);
   gl.bindVertexArray(null);
-  const values = new Float32Array(36);
+  const values = new Float32Array(28);
   const integers = new Int32Array(values.buffer);
   const uniforms = buffer(values.byteLength, gl.DYNAMIC_DRAW);
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, uniforms);
@@ -217,7 +217,6 @@ export function createRenderer(canvas, grains, launchSites, studies) {
         mix,
         center,
         accentCount,
-        paused,
       },
     ) {
       // Body height changes on page navigation. The navigation tiles only
@@ -230,9 +229,7 @@ export function createRenderer(canvas, grains, launchSites, studies) {
         )
           return;
       }
-      const { pointer, pulse, plot } = mini
-        ? {}
-        : hud.update(index, w, h, view, mix, paused);
+      const plot = mini ? null : hud.update(index, w, h, view, mix);
       values.set([w, h, unit, particleSize, time, state, view.cy, view.sy]);
       integers.set([index, Number(mini), satelliteDots], 8);
       values[11] = mix;
@@ -242,13 +239,9 @@ export function createRenderer(canvas, grains, launchSites, studies) {
       values[18] = detail;
       integers[19] = baseCount;
       values.set([view.inflow, view.cp, view.sp, view.time], 20);
-      if (!mini) {
-        values.set(pointer, 24);
-        values.set(pulse, 26);
-      }
-      values[30] = target.width / w;
-      integers[31] = Number(!!plot);
-      if (plot) values.set(plot, 32);
+      values[24] = target.width / w;
+      integers[25] = Number(!!plot);
+      if (plot) values.set(plot, 26);
       gl.bindBuffer(gl.UNIFORM_BUFFER, uniforms);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, values);
 

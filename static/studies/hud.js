@@ -1,5 +1,5 @@
 // The optical scale lives in screen space; the model and its contours zoom
-// independently inside it. All motion uses the simulation clock, including taps.
+// independently inside it. All motion uses the simulation clock.
 const polar = (degrees, r) => {
   const a = (degrees * Math.PI) / 180;
   return `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`;
@@ -69,38 +69,6 @@ export function createHud(studies) {
   const readings = [...hud.querySelectorAll(".readout")];
   const azimuth = readings[0].querySelector("tspan");
   const elevation = readings[1].querySelector("tspan");
-  // The field owns pointer capture while dragging, including outside the canvas.
-  const field = canvas.parentElement;
-  const events = new AbortController();
-  const { signal } = events;
-  const pointer = [-10000, -10000];
-  const pulse = [0, 0, -10, 0];
-  let clock = 0;
-  function aim(event) {
-    if (!event.isPrimary) return;
-    const bounds = canvas.getBoundingClientRect();
-    pointer[0] = event.clientX - bounds.left - bounds.width / 2;
-    pointer[1] = event.clientY - bounds.top - bounds.height / 2;
-  }
-  field.addEventListener("pointermove", aim, { signal });
-  field.addEventListener("pointerleave", () => pointer.fill(-10000), {
-    signal,
-  });
-  field.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (!event.isPrimary || event.button !== 0) return;
-      aim(event);
-      pulse.splice(0, 4, ...pointer, clock, 1);
-    },
-    { signal },
-  );
-  function release(event) {
-    if (!event.isPrimary) return;
-    pulse[3] = 0;
-    if (event.pointerType !== "mouse") pointer.fill(-10000);
-  }
-  field.addEventListener("lostpointercapture", release, { signal });
 
   function place(node, x, y, extra = "") {
     node.setAttribute("transform", `translate(${x} ${y}) ${extra}`);
@@ -112,16 +80,10 @@ export function createHud(studies) {
   let instruments = false;
   return {
     remove() {
-      events.abort();
       hud.remove();
     },
-    update(index, w, h, view, mix, paused) {
+    update(index, w, h, view, mix) {
       const { time, yaw, cy, sy, cp, sp, state } = view;
-      clock = time;
-      if (paused) {
-        pointer.fill(-10000);
-        pulse[2] = -10;
-      }
       if (
         width !== w ||
         height !== h ||
@@ -196,7 +158,7 @@ export function createHud(studies) {
         }
       }
       hud.style.opacity = 0.45 + mix * 0.55;
-      return { pointer, pulse, plot };
+      return plot;
     },
   };
 }

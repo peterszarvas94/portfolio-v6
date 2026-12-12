@@ -18,11 +18,6 @@ float beam(float y) {
   float d=y/scope()-.86*sin(v.clockTime*.72);
   return exp2(-560.*d*d);
 }
-float shock(vec2 xy) {
-  float age=v.clockTime-v.triggered;
-  float d=length(xy-v.origin)/scope()-age*2.6;
-  return exp2(-180.*d*d)*saturate(1.-age*.85);
-}
 `;
 
 // Use the same model axes as the point generators, including the baked-in tilts.
@@ -137,14 +132,10 @@ void main() {
     light=vec4(.35,.8,1,position.z>.9?.68:.32);
   } else {
     if(!v.mini) {
-      vec2 delta=xy-v.pointer;
-      float proximity=1.-smoothstep(0.,scope()*.38,length(delta));
-      float hit=shock(xy), scan=beam(xy.y);
-      float charge=proximity+hit+scan;
-      xy+=delta*proximity*(.42+.5*v.held)+normalize(xy-v.origin+vec2(.001))*hit*scope()*.034;
-      light.rgb=mix(light.rgb,vec3(.33,1.,1.),saturate(charge*.8));
-      size*=clamp(scope()/220.,.59,1.52)*(1.+charge*.31);
-      light.a*=.84+.7*charge+.16*sin(xy.y*1.8-v.clockTime*2.);
+      float scan=beam(xy.y);
+      light.rgb=mix(light.rgb,vec3(.33,1.,1.),scan*.8);
+      size*=clamp(scope()/220.,.59,1.52)*(1.+scan*.31);
+      light.a*=.84+.7*scan+.16*sin(xy.y*1.8-v.clockTime*2.);
       float transition=4.*v.morph*(1.-v.morph);
       float row=sin(floor(xy.y*.5)*77.);
       xy.x+=row*(3.*scan+transition*scope()*.05);
@@ -242,8 +233,6 @@ void main() {
   c+=emitter(p,scale);
   float scan=abs(p.y-.86*sin(t*.72))*scale;
   c+=ice*(.06*beam(xy.y)+.24/(1.+scan*scan))*exp2(-1.65*p.x*p.x);
-  float pulse=shock(xy);
-  c+=ice*(.16*pulse+.38*pow(pulse,24.));
   if(v.scene==0) {
     float rim=(d-2.598*ringRadius())*v.unit;
     c*=mix(1.,smoothstep(-3.,3.,rim),fade);
@@ -257,10 +246,6 @@ void main() {
     c+=fade*ice*(.38*exp2(-limb*.09)+.53*exp2(-limb*limb))*(.82-.44*p.x);
   }
   if(v.scene==5) c+=fade*copper*.76*exp2(-4.2*d*d);
-  vec2 cursor=xy-v.pointer;
-  float radius=length(cursor), tick=abs(radius-scale*.16);
-  c+=ice*(.4/(1.+tick*tick)+.12*exp2(-radius*.05));
-  if(min(abs(cursor.x),abs(cursor.y))<.6 && radius>scale*.13 && radius<scale*.2) c+=ice*.8;
   float scanline=.94+.06*cos(xy.y*2.1);
   c=mix(c*scanline,vec3(.02,.043,.063),.88*smoothstep(.95,1.85,r));
   if(v.plot) {

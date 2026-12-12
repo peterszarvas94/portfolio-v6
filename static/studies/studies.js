@@ -184,7 +184,6 @@ function draw(canvas, index, time, alternate, mini = false) {
   gpu.draw(canvas, {
     accentCount:
       mini || !fade ? 0 : accentDots(study.slug, view, launchSites, grains),
-    paused,
     w,
     h,
     unit,

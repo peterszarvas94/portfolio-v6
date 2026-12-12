@@ -21,9 +21,7 @@ layout(std140) uniform View {
   vec3 accent; float sunTime;
   vec2 center; float detail; int baseCount;
   float inflow; float cp; float sp; float clockTime;
-  vec2 pointer; vec2 origin;
-  float triggered; float held; float density; bool plot;
-  vec2 plotCenter;
+  float density; bool plot; vec2 plotCenter;
 } v;
 const float tau=6.28318530718;
 float saturate(float t) {return clamp(t,0.,1.);}
