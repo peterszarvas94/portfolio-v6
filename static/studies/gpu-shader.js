@@ -7,6 +7,7 @@ import {
   rgbChannels,
 } from "./scene-settings.js";
 import { rayGrid } from "./schwarzschild.js";
+import { projection } from "./projection.js";
 
 function color(hex) {
   return `vec3f(${rgbChannels(hex).join(",")})`;
@@ -22,6 +23,9 @@ struct View {
   accent:vec3f, sunTime:f32,
   center:vec2f, detail:f32, baseCount:u32,
   inflow:f32, cp:f32, sp:f32, accentCount:u32,
+  clock:f32, density:f32, pointer:vec2f,
+  origin:vec2f, triggered:f32, held:f32,
+  plot:u32, plotCenter:vec2f,
 }
 struct Seed { grain:vec4f, home:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
@@ -30,6 +34,7 @@ struct Dot { pos:vec4f, color:vec4f }
 @group(0) @binding(2) var<storage,read> rays:array<f32>;
 @group(0) @binding(3) var<storage,read> origins:array<Dot>;
 @group(0) @binding(4) var<storage,read_write> dots:array<Dot>;
+@group(0) @binding(7) var<storage,read_write> bins:array<atomic<u32>>;
 
 
 fn lens(radius:f32, sweep:f32, rs:f32)->f32 {
@@ -248,27 +253,41 @@ fn satellite(s:Seed, corner:u32)->Dot {
     dot.color=mix(origins[n].color,dot.color,v.morph);
   }
   dots[n]=dot;
+  // Two orthogonal density profiles. Skip the padded tail of the workgroup.
+  if v.mini==0u && v.plot!=0u && dot.color.a>0. && (n<v.baseCount+v.satelliteDots || v.detail>0.) {
+    let bin=vec2i(floor(32.+dot.pos.xy*64./v.size.y));
+    let weight=u32(dot.color.a*256.);
+    if bin.x>=0 && bin.x<64 {atomicAdd(&bins[bin.x],weight);}
+    if bin.y>=0 && bin.y<64 {atomicAdd(&bins[bin.y+64],weight);}
+  }
 }
 
 // The same output buffer is bound as a read-only vertex-stage resource.
 @group(0) @binding(5) var<storage,read> particles:array<Dot>;
 @group(0) @binding(6) var<storage,read> accents:array<Dot>;
+@group(0) @binding(8) var<storage,read> profile:array<u32>;
 struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) color:vec4f }
+${projection}
+
 @vertex fn sprite(@builtin(vertex_index) vertex:u32,@builtin(instance_index) i:u32)->Vertex {
   let corners=array<vec2f,4>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(1,1));
   let uv=corners[vertex];
-  // Draw the same fixed stars as Canvas instead of hashing every sky pixel.
+  // Drift the star seeds before lensing so they never cross the shadow.
   if i<${starCount}u {
     let star=seeds[i].grain;
     var xy=(star.xy/tau-.5)*v.size;
+    if v.mini==0u {
+      xy.y=fract(xy.y/v.size.y+.5-v.clock*(.008+.017*star.z))*v.size.y-v.size.y*.5;
+    }
     if v.scene==0u {
       let r=max(1.,length(xy));
       let ring=2.598*${lens.radius}*(1.+${lens.strengthGain}*v.state)*v.unit;
       let axis=xy/r;
       xy+=axis*(.5*sqrt(r*r+4.*ring*ring)-.5*r)*v.morph;
     }
-    let pos=(xy*2.+uv*1.35)/v.size*vec2f(1,-1);
-    return Vertex(vec4f(pos,0,1),uv,vec4f(.59,.68,.65,select(.25,.5,star.z>.9)));
+    let size=select(select(4.,8.,star.z>.9),1.8,v.mini!=0u);
+    let pos=(xy*2.+uv*size)/v.size*vec2f(1,-1);
+    return Vertex(vec4f(pos,0,1),uv,vec4f(.35,.8,1,select(.32,.68,star.z>.9)));
   }
   let index=i-${starCount}u;
   var p:Dot;
@@ -277,14 +296,36 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   } else {
     p=particles[index-v.accentCount];
   }
-  let pixel=v.size*.5+p.pos.xy+uv*v.diameter*.5*p.pos.w;
-  return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,p.color);
+  var size=v.diameter*p.pos.w;
+  var xy=p.pos.xy;
+  var tint=p.color.rgb;
+  var intensity=p.color.a;
+  if v.mini==0u {
+    let delta=xy-v.pointer;
+    let near=1.-smoothstep(0.,scope()*.38,length(delta));
+    let hit=shock(xy);
+    let scan=beam(xy.y);
+    let charge=near+hit+scan;
+    xy+=delta*near*(.42+.5*v.held)+normalize(xy-v.origin+vec2f(.001))*hit*scope()*.034;
+    tint=mix(tint,vec3f(.33,1.,1.),saturate(charge*.8));
+    size*=clamp(scope()/220.,.59,1.52)*(1.+charge*.31);
+    intensity*=.84+.7*charge+.16*sin(xy.y*1.8-v.clock*2.);
+    // Break the signal into horizontal cyan and violet strips during morphs.
+    let transition=4.*v.morph*(1.-v.morph);
+    let row=sin(floor(xy.y*.5)*77.);
+    xy.x+=row*(3.*scan+transition*scope()*.05);
+    tint=mix(tint,select(ice,vec3f(.68,.4,1.),row<0.),transition*.65);
+  } else {intensity*=clamp(v.size.x/250.,.3,.7);}
+  let pixel=v.size*.5+xy+uv*size*3.5;
+  return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,vec4f(tint,intensity));
 }
 @fragment fn paint(in:Vertex)->@location(0) vec4f {
   let r=dot(in.uv,in.uv);
-  let alpha=in.color.a*(1.-smoothstep(.46,1.,r));
-  let light=.85*(1.-smoothstep(0.,.25,r));
-  return vec4f(mix(in.color.rgb,vec3f(1),light)*alpha,alpha);
+  let core=exp2(-62.*r);
+  let glow=.1*exp2(-5.*r);
+  let rgb=in.color.rgb;
+  let light=rgb*rgb*glow+rgb*core+vec3f(.21*core*core);
+  return vec4f(light,.79*core+.5*glow)*saturate(in.color.a);
 }
 
 @vertex fn backdrop(@builtin(vertex_index) i:u32)->Vertex {
@@ -293,9 +334,10 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   return Vertex(vec4f(p,0,1),(p*vec2f(1,-1)+1.)*.5,vec4f(0));
 }
 @fragment fn sky(in:Vertex)->@location(0) vec4f {
-  let xy=(in.uv-.5)*v.size/v.unit;
-  let radius=length(xy);
-  let haze=.09*max(0.,1.-radius/1.7);
-  return vec4f(v.accent.rgb*haze,haze);
+  let xy=(in.uv-.5)*v.size;
+  if v.mini!=0u {
+    return vec4f(vec3f(.02,.04,.055)+v.accent*.08*saturate(1.-length(xy)/v.unit*.6),1.);
+  }
+  return vec4f(projector(xy),1.);
 }
 `;

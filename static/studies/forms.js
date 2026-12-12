@@ -8,7 +8,7 @@ import {
 
 const tau = 2 * Math.PI;
 export const sun = { orbit: 0, size: 0.3, phase: 0, speed: 0.11 };
-const solarBodies = [
+export const solarBodies = [
   sun,
   { orbit: 0.55, size: 0.026, phase: 0.5, speed: 0.76 },
   { orbit: 1.04, size: 0.094, phase: -0.06, speed: 0.32 },
@@ -345,12 +345,12 @@ const dieTraces = Array.from({ length: 4 }, (_, pin) => {
     [0.39, end],
   ]);
 });
-const chipPlates = [
+export const chipPlates = [
   { width: 1, height: 0.34 },
   { width: 0.46, height: -0.44 },
 ];
-const chipContactHeight = 0.17;
-function chipPosition(x, z, height) {
+export const chipContactHeight = 0.17;
+export function chipPosition(x, z, height) {
   const yaw = 0.68,
     depth = z * Math.cos(yaw) - x * Math.sin(yaw);
   return [

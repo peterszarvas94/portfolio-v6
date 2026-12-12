@@ -243,6 +243,7 @@ function draw(canvas, index, time, alternate, mini = false) {
   if (gpu) {
     gpu.draw(canvas, {
       accentCount: accents(null),
+      paused,
       w,
       h,
       unit,

@@ -3,6 +3,7 @@ import { paths } from "./schwarzschild.js";
 import { shader } from "./gpu-shader.js";
 import { rgbChannels, starCount } from "./scene-settings.js";
 import { accents } from "./accents.js";
+import { createHud } from "./hud.js";
 
 export async function createRenderer(grains, launchSites, studies, onFailure) {
   const adapter = await navigator.gpu.requestAdapter();
@@ -12,11 +13,12 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
     const format = navigator.gpu.getPreferredCanvasFormat();
     const module = device.createShaderModule({ code: shader });
     const primitive = { topology: "triangle-strip" };
+    // Let halos add light, but cap the buildup in dense particle cores.
     const blendChannel = { srcFactor: "one", dstFactor: "one-minus-src-alpha" };
     const targets = [
       { format, blend: { color: blendChannel, alpha: blendChannel } },
     ];
-    const [compute, sprites, sky] = await Promise.all([
+    const [compute, sprites, sky, contours] = await Promise.all([
       device.createComputePipelineAsync({
         layout: "auto",
         compute: { module, entryPoint: "simulate" },
@@ -31,6 +33,12 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
         layout: "auto",
         vertex: { module, entryPoint: "backdrop" },
         fragment: { module, entryPoint: "sky", targets: [{ format }] },
+      }),
+      device.createRenderPipelineAsync({
+        layout: "auto",
+        primitive: { topology: "line-strip" },
+        vertex: { module, entryPoint: "trace" },
+        fragment: { module, entryPoint: "ink", targets },
       }),
     ]);
 
@@ -63,6 +71,10 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
     const seeds = upload(data),
       rays = upload(paths);
     const bytesPerDot = 32;
+    const profile = device.createBuffer({
+      size: 2 * 64 * Uint32Array.BYTES_PER_ELEMENT,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
     const accentBuffer = device.createBuffer({
       size: accents.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -72,7 +84,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
       size: (grains.length + satelliteDots) * bytesPerDot,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
-    const values = new Float32Array(24),
+    const values = new Float32Array(36),
       integers = new Uint32Array(values.buffer);
     const uniforms = device.createBuffer({
       size: values.byteLength,
@@ -102,6 +114,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           [2, rays],
           [3, origins],
           [4, dots],
+          [7, profile],
         ]),
         rendering: group(sprites, [
           [0, uniforms],
@@ -113,12 +126,21 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
     }
     const main = stream(grains.length + satelliteDots),
       thumbnails = stream(grains.length / 2),
-      background = group(sky, [[0, uniforms]]);
+      background = group(sky, [
+        [0, uniforms],
+        [8, profile],
+      ]),
+      lines = group(contours, [
+        [0, uniforms],
+        [2, rays],
+      ]);
+    const hud = createHud(studies);
     const contexts = new Map();
     let active = true;
     function fail(reason) {
       if (!active) return;
       active = false;
+      hud.remove();
       for (const context of contexts.values()) context.unconfigure();
       device.destroy();
       onFailure(reason);
@@ -149,6 +171,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           mix,
           center,
           accentCount,
+          paused,
         },
       ) {
         try {
@@ -156,7 +179,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
             const ctx = canvas.getContext("webgpu");
             if (!ctx) throw Error("WebGPU canvas unavailable");
             contexts.set(canvas, ctx);
-            ctx.configure({ device, format, alphaMode: "premultiplied" });
+            ctx.configure({ device, format });
           }
           const stream = mini ? thumbnails : main;
           values.set([
@@ -182,6 +205,22 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           values[21] = camera.cp;
           values[22] = camera.sp;
           integers[23] = accentCount;
+          if (!mini) {
+            const { pointer, pulse, plot } = hud.update(
+              index,
+              w,
+              h,
+              camera,
+              mix,
+              paused,
+            );
+            values.set(
+              [camera.time, canvas.width / w, ...pointer, ...pulse],
+              24,
+            );
+            integers[32] = Number(!!plot);
+            if (plot) values.set(plot, 34);
+          }
           if (accentCount)
             device.queue.writeBuffer(
               accentBuffer,
@@ -192,6 +231,7 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
             );
           device.queue.writeBuffer(uniforms, 0, values);
           const encoder = device.createCommandEncoder();
+          if (!mini && integers[32]) encoder.clearBuffer(profile);
           const simulation = encoder.beginComputePass();
           simulation.setPipeline(compute);
           simulation.setBindGroup(0, stream.simulation);
@@ -213,6 +253,11 @@ export async function createRenderer(grains, launchSites, studies, onFailure) {
           pass.setPipeline(sky);
           pass.setBindGroup(0, background);
           pass.draw(3);
+          if (!mini) {
+            pass.setPipeline(contours);
+            pass.setBindGroup(0, lines);
+            pass.draw(257, [6, 12, 21, 20, 6, 3][index]);
+          }
           pass.setPipeline(sprites);
           pass.setBindGroup(0, stream.rendering);
           pass.draw(4, starCount + accentCount + count);

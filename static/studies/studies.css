@@ -812,3 +812,63 @@ body:has(.stage[data-full]) {
 .registration i:nth-child(n + 3) {
   --y: 87.5%;
 }
+
+.optics {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: #67d9f5;
+  font:
+    10px OpenMono,
+    monospace;
+  letter-spacing: 0.09em;
+}
+.optics text,
+.optics .index {
+  stroke: none;
+  fill: #85d7ec;
+}
+.optics .index,
+.optics .identity text:first-child {
+  fill: var(--accent);
+}
+.optics tspan {
+  fill: #d7faff;
+}
+.optics .axes {
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.optics .tape {
+  opacity: 0.64;
+}
+.field:has(.optics) {
+  container-type: size;
+}
+.field:has(.optics) + .registration {
+  display: none;
+}
+.stage:has(.optics) {
+  background-color: #050b10;
+}
+.optics.stacked .readout :is(path, circle) {
+  display: none;
+}
+@container (width < 560px) or (height < 280px) or (aspect-ratio < 1.45) {
+  .optics .tape {
+    display: none;
+  }
+}
+@container (height < 280px) {
+  .optics {
+    font-size: 8px;
+  }
+}
+@container (width < 320px) or (aspect-ratio < 1.55) {
+  .optics:not(.stacked) .readout {
+    display: none;
+  }
+}
