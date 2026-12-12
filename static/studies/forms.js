@@ -29,12 +29,20 @@ export function solarSeed(grain) {
     : size * Math.sqrt(1 - latitude * latitude);
   const x = ring * Math.cos(a),
     z = ring * Math.sin(a);
+  const belt = id !== 0 && b > 5.3;
   const body = [
     Math.hypot(orbit + x, z),
     ringed ? 0.38 * x - 0.15 * z : size * latitude,
     Math.atan2(z, orbit + x),
     phase,
   ];
+  // A sparse part of the outer cloud never condenses into a planet.
+  if (belt) {
+    body[0] = 0.77 + 0.09 * (r - 0.5);
+    body[1] = 0.028 * Math.sin(3 * a);
+    body[2] = a;
+    body[3] = 0;
+  }
   // Only the outer dust lifts off the Sun; most grains hold the bright limb.
   const haloScale = 1 + 0.32 * Math.max(0, 4 * (b / tau) - 3) ** 2;
   const seed = {
@@ -45,27 +53,56 @@ export function solarSeed(grain) {
             orbit + 0.32 * (r - 0.5),
             (0.045 + 0.16 * r) * Math.sin(3 * b) + 0.04 * Math.sin(2 * lag),
             body[2] + lag,
-            speed,
+            belt ? 0.49 : speed,
           ],
     body,
   };
   solarSeeds.set(grain, seed);
   return seed;
 }
-export function library(grain, i, t, progress) {
+export function library(grain, i, t, progress, view) {
   const { cloud, body } = solarSeed(grain);
   const angle =
     body[3] - t * cloud[3] + cloud[2] + (body[2] - cloud[2]) * progress;
   const radius = cloud[0] + (body[0] - cloud[0]) * progress;
   const y = cloud[1] + (body[1] - cloud[1]) * progress;
+  if (grain[3] < solarCoreFraction) {
+    const cell = Math.sin(13 * body[2] + t + 3 * Math.sin(38 * y - 0.7 * t));
+    const scale = 1 + 0.031 * cell;
+    return [
+      scale * radius * Math.cos(angle),
+      scale * y,
+      scale * radius * Math.sin(angle),
+      0.42 + 0.5 * cell,
+      cell > 0.5 ? palette.diskHot : cell > -0.5 ? palette.sun : palette.corona,
+    ];
+  }
+  const belt = grain[1] > 5.3;
+  const ring = grain[3] >= 0.73 && grain[3] < 0.92 && grain[1] < 2.1;
+  let sunward = 0,
+    visible = 1;
+  if (progress && !belt && !ring) {
+    // Hide the far hemisphere so the star-facing crescent reads in projection.
+    const latitude = 2 * grain[2] - 1;
+    const reach = Math.sqrt(1 - latitude * latitude);
+    const facing =
+      reach * Math.sin(grain[0] + body[3] - t * cloud[3] - view.yaw) * view.cp +
+      latitude * view.sp;
+    visible -= progress * Math.max(0, Math.min(1, -facing * 6));
+    sunward = -Math.cos(grain[0]) * reach * progress;
+  }
   return [
     radius * Math.cos(angle),
     y,
     radius * Math.sin(angle),
-    grain[3] * 0.35,
-    palette.atlasIce,
+    grain[3] * 0.35 + sunward,
+    sunward > 0.45 ? palette.diskHot : palette.atlasIce,
     false,
-    grain[3] < solarCoreFraction ? 1 : 0.65 + 0.35 * progress,
+    belt
+      ? 0.36
+      : (0.65 + 0.35 * progress) *
+        visible *
+        Math.max(0.09, Math.min(1, 1 + 3 * sunward)),
   ];
 }
 // Quantize only the Canvas sprites so the color cache stays bounded.
@@ -90,7 +127,7 @@ const waveColor = ramp(
   palette.waveCrest,
 );
 
-export function horizon([a, b, r, light], i, t, strength, inflow = 0) {
+export function horizon([a, b, r, light], i, t, strength, { inflow }) {
   const start = 3 * lens.radius + 1.18 * r ** 1.6;
   const rim = 1.6 + 0.04 * light;
   const span = rim - lens.radius;
@@ -136,24 +173,28 @@ export function horizon([a, b, r, light], i, t, strength, inflow = 0) {
 }
 
 export function gravity([a, b, r, light], i, t, loose) {
+  const front = Math.max(0, Math.cos(2 * a - 0.85 * t)) ** 8;
+  const pinch = 1 - 0.55 * front;
+  b += front * 0.31 * Math.sin(3 * b);
   const drift = loose
     ? 0.22 * r * (0.8 + 0.2 * Math.sin(t * 0.24 + light * tau))
     : 0;
   const radius =
     1 +
     0.22 * Math.cos(3 * a + t * 0.28) +
-    (0.23 + 0.09 * Math.sin(2 * a) + drift) * Math.cos(b);
+    pinch * (0.23 + 0.09 * Math.sin(2 * a) + drift) * Math.cos(b);
   const orbit = a;
   const x = radius * Math.cos(orbit),
     z = radius * Math.sin(orbit);
   const height =
-    0.48 * Math.sin(2 * a + t * 0.3) + (0.27 + drift) * Math.sin(b);
+    0.48 * Math.sin(2 * a + t * 0.3) + pinch * (0.27 + drift) * Math.sin(b);
   const v = height * 0.91 + z * 0.45;
   return [
     x * 0.905 + v * 0.426,
     v * 0.905 - x * 0.426,
     z * 0.91 - height * 0.45,
-    r * 0.17,
+    r * 0.17 + 0.68 * front,
+    front > 0.82 ? palette.diskHot : undefined,
   ];
 }
 
@@ -317,6 +358,21 @@ function chipPosition(x, z, height) {
   ];
 }
 const chipLayouts = [[], []];
+function tracePoint(pin, fraction) {
+  const [u, v] = lowerTraces[pin % 7](fraction);
+  const turn = (Math.floor(pin / 7) * tau) / 4;
+  return [
+    u * Math.cos(turn) - v * Math.sin(turn),
+    u * Math.sin(turn) + v * Math.cos(turn),
+  ];
+}
+// Endpoints of the same 28 vertical contacts sampled by chipPoint.
+export const contacts = Array.from({ length: 28 }, (_, pin) => {
+  const [x, z] = tracePoint(pin, 1);
+  return [chipPlates[0].height, chipPlates[1].height, chipContactHeight].map(
+    (h) => chipPosition(x, z, h),
+  );
+});
 // Center the silhouette of both plates, including when viewed edge-on.
 export function chipCenter(yaw, pitch, state) {
   const cy = Math.cos(yaw),
@@ -354,16 +410,14 @@ export function chipPoint([a, b, r], i, assembled) {
     z = (a / Math.PI - 1) * plate.width,
     phase = -1;
   if (feature < 5 || feature === 10) {
-    const pin = Math.floor((28 * a) / tau),
-      turn = (Math.floor(pin / 7) * tau) / 4;
+    const pin = Math.floor((28 * a) / tau);
     const contact = feature === 10;
-    const [u, v] = lowerTraces[pin % 7](contact ? 1 : r);
-    x = u * Math.cos(turn) - v * Math.sin(turn);
-    z = u * Math.sin(turn) + v * Math.cos(turn);
+    [x, z] = tracePoint(pin, contact ? 1 : r);
     phase = contact ? 4 : 4 * r;
-    if (contact && assembled) {
-      height += (chipContactHeight - height) * r;
-      phase += 0.15 * r;
+    if (contact) {
+      height +=
+        ((assembled ? chipContactHeight : chipPlates[1].height) - height) * r;
+      phase += circuit.transfer * r;
     }
   } else if (upper && feature < 14) {
     const pin = Math.floor((16 * a) / tau),
@@ -371,7 +425,9 @@ export function chipPoint([a, b, r], i, assembled) {
     const [u, v] = dieTraces[pin % 4](r);
     x = u * Math.cos(turn) - v * Math.sin(turn);
     z = u * Math.sin(turn) + v * Math.cos(turn);
-    phase = assembled ? 4.15 + r : -3;
+    phase = 4 + circuit.transfer + r;
+  } else if (upper && feature !== 18) {
+    phase = -3;
   } else if (feature === 9 || feature === 18) {
     const edge = Math.floor((b / tau) * 4);
     if (edge < 2) x = (edge === 0 ? -1 : 1) * plate.width;
@@ -388,9 +444,14 @@ export function chip(grain, i, t, state) {
     phase < 0
       ? 0
       : Math.max(0, 1 - (cycle - Math.floor(cycle)) / circuit.pulseWidth);
+  const arrival = t * circuit.speed - circuit.transfer;
+  const glow =
+    phase === -3 ? Math.max(0, 1 - (arrival - Math.floor(arrival)) / 0.32) : 0;
   const tint =
     phase === -3
-      ? palette.chipPackage
+      ? glow > 0.42
+        ? palette.chipCurrent
+        : palette.chipPackage
       : phase === -2
         ? palette.chipPin
         : phase < 0
@@ -402,12 +463,18 @@ export function chip(grain, i, t, state) {
     open[0] + (closed[0] - open[0]) * state,
     open[1] + (closed[1] - open[1]) * state,
     open[2] + (closed[2] - open[2]) * state,
-    phase < 0 ? grain[3] * 0.4 : -0.15 + 1.6 * pulse,
+    phase < 0 ? grain[3] * 0.4 + glow : -0.15 + 1.6 * pulse,
     tint,
   ];
 }
 
-export function waveform([a, b], i, t, harmonized) {
+export function waveform(
+  [a, b, r, light],
+  i,
+  t,
+  harmonized,
+  { detail, cy, sy, interference },
+) {
   // Give each dot a cell so it can settle into order without crossing the field.
   const column = i % 85,
     row = Math.floor(i / 85);
@@ -428,9 +495,23 @@ export function waveform([a, b], i, t, harmonized) {
       (0.22 + 0.055 * drift) * swell + 0.16 * cross + 0.07 * ripple;
     height = freeHeight + (height - freeHeight) * harmonized;
   }
+  const slope = Math.cos(6 * x - t) * cy + Math.cos(6 * z - t) * sy;
+  height +=
+    0.065 *
+    interference *
+    Math.sin(9 * x + 1.6 * t) *
+    Math.sin(9 * z - 1.6 * t);
+  const spray = light > 0.94 - 0.05 * detail && height > 0.18;
+  if (spray) height += (height - 0.18) * r * (1 - Math.cos(4 * t + a));
   const depth = 0.97 * z - 0.24 * x;
   const crest = height + 0.5;
-  const tint = waveColor(0.42 + height * 1.8);
+  const tint = spray
+    ? palette.waveCrest
+    : height > 0 && Math.abs(slope) > 0.85
+      ? slope > 0
+        ? palette.waveFoam
+        : palette.wavePearl
+      : waveColor(0.42 + height * 1.8);
   return [
     0.97 * x + 0.24 * z,
     0.34 * depth - 0.94 * height,
@@ -473,13 +554,21 @@ export function globe([a, b, r], i) {
 }
 
 // A satellite has its own eight corner dots; no surface grain changes role.
-export function satellitePoint(grain, site, corner, time, lift) {
+export function satelliteCenter(grain, site, time, lift) {
   const [x, y, z] = site;
   const radius = 1 + (0.22 + 0.12 * grain[3]) * lift;
   const angle = time * (0.19 + 0.08 * grain[2]);
   const along =
     (Math.sin(angle) * Math.hypot(x, y, z)) / Math.max(1e-6, Math.hypot(x, z));
   const forward = Math.cos(angle);
+  return [
+    radius * (x * forward + z * along),
+    radius * y * forward,
+    radius * (z * forward - x * along),
+  ];
+}
+export function satellitePoint(grain, site, corner, time, lift) {
+  const [x, y, z] = satelliteCenter(grain, site, time, lift);
   const spin = 0.55 + grain[2] + time * 0.22;
   const half = 0.034 * lift;
   const dx = corner & 1 ? half : -half;
@@ -488,9 +577,9 @@ export function satellitePoint(grain, site, corner, time, lift) {
   const side = dx * Math.cos(spin) + dz * Math.sin(spin);
   const depth = dz * Math.cos(spin) - dx * Math.sin(spin);
   return [
-    radius * (x * forward + z * along) + side,
-    radius * y * forward + dy * 0.91 - depth * 0.41,
-    radius * (z * forward - x * along) + depth * 0.91 + dy * 0.41,
+    x + side,
+    y + dy * 0.91 - depth * 0.41,
+    z + depth * 0.91 + dy * 0.41,
     1.4,
     palette.satellite,
     true,

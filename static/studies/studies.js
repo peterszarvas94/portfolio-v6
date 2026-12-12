@@ -12,6 +12,7 @@ import {
 import { palette, satellites, lens, starCount } from "./scene-settings.js";
 import { imageRadius } from "./schwarzschild.js";
 import { setupFullscreen } from "./fullscreen.js";
+import { filaments } from "./filaments.js";
 
 const versionSelect = document.querySelector("#portfolio-version");
 versionSelect.addEventListener("change", () => {
@@ -193,12 +194,35 @@ function draw(canvas, index, time, alternate, mini = false) {
       study.form === chip ||
       study.form === library)
       ? actionBlend()
-      : alternate;
+      : Number(alternate);
   const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
   const particleSize = mini ? 1 : 1.9;
   const detail = mini ? 0 : Math.max(0, (zoom - 1) / (maxZoom - 1));
+  const rs = lens.radius * (1 + lens.strengthGain * state);
+  const fade = Math.max(0, (mix - 0.72) / 0.28);
+  const view = {
+    yaw,
+    cy: Math.cos(yaw),
+    sy: Math.sin(yaw),
+    cp: Math.cos(tilt),
+    sp: Math.sin(tilt),
+    detail,
+    unit,
+    center,
+    rs,
+    time,
+    state,
+    fade: fade * fade * (3 - 2 * fade),
+    inflow: mini ? 0 : inflow,
+    satelliteTime,
+    interference:
+      study.form === waveform ? Math.max(0, Math.cos(0.42 * time)) ** 6 : 0,
+  };
+  const curves = (ctx) =>
+    mini || !fade ? 0 : filaments(ctx, study.slug, view, launchSites, grains);
   if (gpu) {
     gpu.draw(canvas, {
+      lines: curves(null),
       w,
       h,
       unit,
@@ -207,10 +231,8 @@ function draw(canvas, index, time, alternate, mini = false) {
       index,
       time: study.form === globe ? satelliteTime : time,
       state,
-      yaw,
-      pitch: tilt,
+      view,
       mini,
-      inflow: mini ? 0 : inflow,
       mix,
       center,
     });
@@ -224,20 +246,21 @@ function draw(canvas, index, time, alternate, mini = false) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const accent = study.color;
+  const rim = vortex ? 2.598 * rs : 1;
   for (const [a, b, size] of stars) {
     ctx.globalAlpha = size > 0.9 ? 0.6 : 0.32;
-    ctx.drawImage(
-      atlas,
-      sphereSprite("#96ada6"),
-      0,
-      0,
-      16,
-      16,
-      (a / tau) * w,
-      (b / tau) * h,
-      1,
-      1,
-    );
+    let x = (a / tau) * w,
+      y = (b / tau) * h;
+    if (vortex) {
+      const dx = x - w / 2,
+        dy = y - h / 2,
+        r2 = Math.max(1, dx * dx + dy * dy);
+      const warp =
+        0.5 * (Math.sqrt(1 + (4 * (rim * unit) ** 2) / r2) - 1) * mix;
+      x += dx * warp;
+      y += dy * warp;
+    }
+    ctx.drawImage(atlas, sphereSprite("#96ada6"), 0, 0, 16, 16, x, y, 1, 1);
   }
   ctx.globalAlpha = 1;
   const diameter = particleSize / unit;
@@ -248,11 +271,18 @@ function draw(canvas, index, time, alternate, mini = false) {
   haze.addColorStop(1, accent + "00");
   ctx.fillStyle = haze;
   ctx.fillRect(-2, -2, 4, 4);
-  const cy = Math.cos(yaw),
-    sy = Math.sin(yaw),
-    cp = Math.cos(tilt),
-    sp = Math.sin(tilt);
-  const rs = lens.radius * (1 + lens.strengthGain * state);
+  if (vortex || study.form === globe) {
+    ctx.beginPath();
+    ctx.arc(0, 0, rim, 0, tau);
+    ctx.strokeStyle = vortex ? palette.diskWarm : palette.ocean;
+    for (const width of [9, 4, 1]) {
+      ctx.lineWidth = width / unit;
+      ctx.globalAlpha = (view.fade * (vortex ? 0.72 : 0.46)) / (width * 1.15);
+      ctx.stroke();
+    }
+  }
+  curves(ctx);
+  const { cy, sy, cp, sp } = view;
   const count = grains.length + (mini ? 0 : satelliteDots);
   let priorOrbit;
   for (let i = 0; i < count; i++) {
@@ -286,13 +316,7 @@ function draw(canvas, index, time, alternate, mini = false) {
               satelliteTime,
               state,
             )
-          : study.form(
-              secondary ? grains[i - 1] : grain,
-              i,
-              time,
-              state,
-              mini ? 0 : inflow,
-            );
+          : study.form(secondary ? grains[i - 1] : grain, i, time, state, view);
     if (vortex && !satellite) priorOrbit = point;
     const [px, py, pz, shade, tint, airborne, alpha = 1] = point;
     const depth = pz * cy - px * sy;
@@ -301,6 +325,18 @@ function draw(canvas, index, time, alternate, mini = false) {
     const cameraDepth = depth * cp + py * sp;
     let z = shade + 0.55 * cameraDepth;
     let color = tint;
+    if (study.form === globe && !satellite) {
+      const sun = -0.82 * x - 0.38 * y + 0.3 * cameraDepth;
+      const day = Math.max(0, Math.min(1, (sun + 0.22) / 0.38));
+      const city = shade > 0 && light > 0.75 - 0.18 * detail;
+      visibility *=
+        (city ? 1 : 0.13 + 0.87 * day) *
+        Math.max(0, Math.min(1, (cameraDepth + 0.18) / 0.24));
+      if (city) {
+        if (day < 0.5) color = palette.city;
+        z += 1 - day;
+      }
+    }
     if (vortex) {
       // Project the orbital tangent onto the viewing direction.
       const shift = (x * cp) / Math.sqrt(px * px + pz * pz);
@@ -340,8 +376,11 @@ function draw(canvas, index, time, alternate, mini = false) {
     if (mix < 1) {
       const startX = origin[offset] / unit;
       const startY = origin[offset + 1] / unit;
-      x = startX + (x - startX) * mix;
-      y = startY + (y - startY) * mix;
+      const dx = x - startX,
+        dy = y - startY;
+      const bend = (0.48 + 0.65 * grain[2]) * mix * (1 - mix);
+      x = startX + dx * mix - dy * bend;
+      y = startY + dy * mix + dx * bend;
       opacity = origin[offset + 2] + (opacity - origin[offset + 2]) * mix;
     }
     if (!mini) {

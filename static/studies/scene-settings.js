@@ -9,6 +9,8 @@ export const palette = {
   diskCool: "#d67a41",
   diskEdge: "#815044",
   waveCrest: "#f4fbff",
+  waveFoam: "#80ffed",
+  wavePearl: "#ecaaff",
   waveMiddle: "#5ea4fb",
   waveTrough: "#776ed6",
   chipBoard: "#648c75",
@@ -17,6 +19,9 @@ export const palette = {
   chipTrace: "#c09a5e",
   chipCurrent: "#c1ffdb",
   ocean: "#66e1d8",
+  city: "#ffbd68",
+  corona: "#ff8445",
+  sun: "#ffce75",
   satellite: "#effffb",
   highlight: "#fffae9",
 };
@@ -27,7 +32,7 @@ export const lens = {
   feedingPeriod: 6,
   crossingWidth: 0.32,
 };
-export const circuit = { speed: 0.6, pulseWidth: 0.22 };
+export const circuit = { speed: 0.6, pulseWidth: 0.22, transfer: 0.15 };
 
 export function rgbChannels(hex) {
   return hex

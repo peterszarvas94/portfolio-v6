@@ -21,7 +21,7 @@ struct View {
   scene:u32, mini:u32, satelliteDots:u32, morph:f32,
   accent:vec4f,
   center:vec2f, detail:f32, baseCount:u32,
-  inflow:f32, cp:f32, sp:f32,
+  inflow:f32, cp:f32, sp:f32, lines:u32,
 }
 struct Seed { grain:vec4f, home:vec4f, exploded:vec4f, assembled:vec4f, cloud:vec4f, body:vec4f }
 struct Dot { pos:vec4f, color:vec4f }
@@ -75,13 +75,16 @@ fn horizon(g:vec4f)->Dot {
 }
 
 fn gravity(g:vec4f)->vec4f {
+  let front=pow(max(0.,cos(2.*g.x-.85*v.time)),8.);
+  let pinch=1.-.55*front;
+  let b=g.y+front*.31*sin(3.*g.y);
   let drift=v.state*.22*g.z*(.8+.2*sin(v.time*.24+g.w*tau));
-  let radius=1.+.22*cos(3.*g.x+v.time*.28)+(.23+.09*sin(2.*g.x)+drift)*cos(g.y);
+  let radius=1.+.22*cos(3.*g.x+v.time*.28)+pinch*(.23+.09*sin(2.*g.x)+drift)*cos(b);
   let x=radius*cos(g.x);
   let z=radius*sin(g.x);
-  let height=.48*sin(2.*g.x+v.time*.3)+(.27+drift)*sin(g.y);
+  let height=.48*sin(2.*g.x+v.time*.3)+pinch*(.27+drift)*sin(b);
   let y=height*.91+z*.45;
-  return vec4f(x*.905+y*.426,y*.905-x*.426,z*.91-height*.45,g.z*.17);
+  return vec4f(x*.905+y*.426,y*.905-x*.426,z*.91-height*.45,g.z*.17+.68*front);
 }
 
 fn wave(g:vec4f,i:u32)->Dot {
@@ -97,10 +100,18 @@ fn wave(g:vec4f,i:u32)->Dot {
     let freeHeight=(.22+.055*drift)*swell+.16*crossWave+.07*cos(6.7*z+3.6*x+.72*t+1.6*crossWave);
     h=mix(freeHeight,h,v.state);
   }
+  let interference=pow(max(0.,cos(.42*t)),6.);
+  let slope=cos(6.*x-t)*v.cy+cos(6.*z-t)*v.sy;
+  h+=.065*interference*sin(9.*x+1.6*t)*sin(9.*z-1.6*t);
+  let spray=g.w>.94-.05*v.detail && h>.18;
+  if spray {h+=(h-.18)*g.z*(1.-cos(4.*t+g.x));}
   let d=.97*z-.24*x;
   let level=.84+3.6*h;
   var color=mix(${color(palette.waveTrough)},${color(palette.waveMiddle)},saturate(level));
   color=mix(color,${color(palette.waveCrest)},saturate(level-1.));
+  let sheen=select(${color(palette.wavePearl)},${color(palette.waveFoam)},slope>0.);
+  color=mix(color,sheen,smoothstep(.55,1.,abs(slope))*smoothstep(-.1,.16,h));
+  if spray {color=${color(palette.waveCrest)};}
   return Dot(vec4f(.97*x+.24*z,.34*d-.94*h,.94*d+.34*h,-.38+1.45*(h+.5)),vec4f(color,1));
 }
 
@@ -144,7 +155,10 @@ fn satellite(s:Seed, corner:u32)->Dot {
   var dot=Dot(vec4f(0),vec4f(select(v.accent.rgb,${color(palette.highlight)},g.w>.91),1));
   switch v.scene {
     case 0u: { dot=horizon(seeds[i-u32(secondary)].grain); }
-    case 1u: { dot.pos=gravity(g); }
+    case 1u: {
+      dot.pos=gravity(g);
+      dot.color=vec4f(mix(dot.color.rgb,${color(palette.diskHot)},saturate((dot.pos.w-g.z*.17)*1.5)),1);
+    }
     case 2u: {
       if isSatellite {dot=satellite(s,(n-v.baseCount)%8u);}
       else {dot=Dot(s.home,vec4f(select(v.accent.rgb,${color(palette.satellite)},s.home.w>0.),1));}
@@ -154,15 +168,36 @@ fn satellite(s:Seed, corner:u32)->Dot {
       let local=mix(s.cloud.xyz,s.body.xyz,v.state);
       let angle=s.body.w-v.time*s.cloud.w+local.z;
       let pos=vec3f(local.x*cos(angle),local.y,local.x*sin(angle));
-      if g.w>=${solarCoreFraction} { visibility*=.65+.35*v.state; }
-      dot=Dot(vec4f(pos,g.w*.35),vec4f(${color(palette.atlasIce)},1));
+      if g.w<${solarCoreFraction} {
+        let cell=sin(13.*s.body.z+v.time+3.*sin(38.*local.y-.7*v.time));
+        let sun=mix(${color(palette.corona)},${color(palette.sun)},saturate(cell+1.));
+        dot=Dot(vec4f(pos*(1.+.031*cell),.42+.5*cell),vec4f(mix(sun,${color(palette.diskHot)},max(0.,cell)),1));
+      } else {
+        let belt=g.y>5.3;
+        let ring=g.w>=.73 && g.w<.92 && g.y<2.1;
+        var sunward=0.;
+        if v.state>0. && !belt && !ring {
+          let latitude=2.*g.z-1.;
+          let reach=sqrt(1.-latitude*latitude);
+          let azimuth=g.x+s.body.w-v.time*s.cloud.w;
+          let facing=reach*(sin(azimuth)*v.cy-cos(azimuth)*v.sy)*v.cp+latitude*v.sp;
+          visibility*=1.-v.state*saturate(-facing*6.);
+          sunward=-cos(g.x)*reach*v.state;
+        }
+        visibility*=select((.65+.35*v.state)*clamp(1.+3.*sunward,.09,1.),.36,belt);
+        dot=Dot(vec4f(pos,g.w*.35+sunward),vec4f(mix(${color(palette.atlasIce)},${color(palette.diskHot)},max(0.,sunward)),1));
+      }
     }
     default: {
       let point=select(s.exploded,s.assembled,v.state>=1.);
       dot.pos=vec4f(mix(s.exploded.xyz,s.assembled.xyz,v.state),g.w*.4);
       dot.color=vec4f(${color(palette.chipBoard)},1);
       if point.w== -2. {dot.color=vec4f(${color(palette.chipPin)},1);}
-      if point.w== -3. {dot.color=vec4f(${color(palette.chipPackage)},1);}
+      if point.w== -3. {
+        let glow=max(0.,1.-fract(v.time*${circuit.speed}-${circuit.transfer})/.32);
+        dot.color=vec4f(mix(${color(palette.chipPackage)},${color(palette.chipCurrent)},glow),1);
+        dot.pos.w+=glow;
+      }
       if point.w>=0. {
         let pulse=max(0.,1.-fract(v.time*${circuit.speed}-point.w)/${circuit.pulseWidth});
         dot.pos.w=-.15+1.6*pulse;
@@ -175,6 +210,17 @@ fn satellite(s:Seed, corner:u32)->Dot {
   var xy=vec2f(p.x*v.cy+p.z*v.sy,p.y*v.cp-depth*v.sp)-v.center;
   let camera=depth*v.cp+p.y*v.sp;
   var shade=p.w+.55*camera;
+  if v.scene==2u && !isSatellite {
+    let sun=-.82*xy.x-.38*xy.y+.3*camera;
+    let day=smoothstep(-.22,.16,sun);
+    let city=s.home.w>0. && g.w>.75-.18*v.detail;
+    let night=select(.13,1.,city);
+    visibility*=mix(night,1.,day)*smoothstep(-.18,.06,camera);
+    if city {
+      dot.color=vec4f(mix(${color(palette.city)},dot.color.rgb,day),1);
+      shade+=1.-day;
+    }
+  }
   if v.scene==0u {
     let dist=length(xy);
     let angle=atan2(dist,camera);
@@ -195,7 +241,9 @@ fn satellite(s:Seed, corner:u32)->Dot {
   dot.pos=vec4f(xy*v.unit,shade,select(1.08+.22*camera+.12*g.w,1.,v.mini!=0u));
   dot.color.a=alpha*clamp(.43+.45*dot.pos.z+.23*g.w,.09,1.);
   if v.morph<1. {
-    dot.pos=mix(origins[n].pos,dot.pos,v.morph);
+    let delta=dot.pos.xy-origins[n].pos.xy;
+    let bend=(.48+.65*g.z)*v.morph*(1.-v.morph);
+    dot.pos=mix(origins[n].pos,dot.pos,v.morph)+vec4f(-delta.y,delta.x,0,0)*bend;
     dot.color=mix(origins[n].color,dot.color,v.morph);
   }
   dots[n]=dot;
@@ -203,6 +251,7 @@ fn satellite(s:Seed, corner:u32)->Dot {
 
 // The same output buffer is bound as a read-only vertex-stage resource.
 @group(0) @binding(5) var<storage,read> particles:array<Dot>;
+@group(0) @binding(6) var<storage,read> curves:array<Dot>;
 struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) color:vec4f }
 @vertex fn sprite(@builtin(vertex_index) vertex:u32,@builtin(instance_index) i:u32)->Vertex {
   let corners=array<vec2f,4>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(1,1));
@@ -210,10 +259,28 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
   // Draw the same fixed stars as Canvas instead of hashing every sky pixel.
   if i<${starCount}u {
     let star=seeds[i].grain;
-    let pos=(star.xy/tau*2.-1.+uv*1.35/v.size)*vec2f(1,-1);
+    var xy=(star.xy/tau-.5)*v.size;
+    var stretch=uv;
+    if v.scene==0u {
+      let r=max(1.,length(xy));
+      let ring=2.598*${lens.radius}*(1.+${lens.strengthGain}*v.state)*v.unit;
+      let axis=xy/r;
+      let warp=ring/r;
+      xy+=axis*(.5*sqrt(r*r+4.*ring*ring)-.5*r)*v.morph;
+      stretch=axis*uv.x+vec2f(-axis.y,axis.x)*uv.y*(1.+min(6.,warp*warp)*v.morph);
+    }
+    let pos=(xy*2.+stretch*1.35)/v.size*vec2f(1,-1);
     return Vertex(vec4f(pos,0,1),uv,vec4f(.59,.68,.65,select(.25,.5,star.z>.9)));
   }
-  let p=particles[i-${starCount}u];
+  let index=i-${starCount}u;
+  if index<v.lines {
+    let line=curves[index];
+    let d=line.pos.zw-line.pos.xy;
+    let normal=vec2f(-d.y,d.x)/max(.00001,length(d));
+    let xy=select(line.pos.xy,line.pos.zw,uv.x>0.)*v.unit+.75*uv.y*normal;
+    return Vertex(vec4f(xy*vec2f(2,-2)/v.size,0,1),vec2f(0,uv.y),line.color);
+  }
+  let p=particles[index-v.lines];
   let pixel=v.size*.5+p.pos.xy+uv*v.diameter*.5*p.pos.w;
   return Vertex(vec4f((pixel/v.size*2.-1.)*vec2f(1,-1),0,1),uv,p.color);
 }
@@ -231,7 +298,18 @@ struct Vertex { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1
 }
 @fragment fn sky(in:Vertex)->@location(0) vec4f {
   let xy=(in.uv-.5)*v.size/v.unit;
-  let haze=.09*max(0.,1.-length(xy)/1.7);
-  return vec4f(v.accent.rgb*haze,haze);
+  let radius=length(xy);
+  let haze=.09*max(0.,1.-radius/1.7);
+  var skyColor=vec4f(v.accent.rgb*haze,haze);
+  if v.scene==0u || v.scene==2u {
+    let disk=v.scene==0u;
+    let rim=select(1.,2.598*${lens.radius}*(1.+${lens.strengthGain}*v.state),disk);
+    let d=abs(radius-rim)*v.unit;
+    let light=select(${color(palette.ocean)},${color(palette.diskWarm)},disk);
+    let strength=select(.52-.33*xy.x-.14*xy.y,.83+.17*xy.x,disk);
+    let glow=smoothstep(.72,1.,v.morph)*saturate(strength)*(.7*(1.-smoothstep(.15,1.,d))+.24/(1.+.15*d*d));
+    skyColor=mix(skyColor,vec4f(light,1),glow);
+  }
+  return skyColor;
 }
 `;
