@@ -3,16 +3,7 @@ import { paths, rayGrid } from "./schwarzschild.js";
 import { rgbChannels, starCount } from "./scene-settings.js";
 import { accents } from "./accents.js";
 import { simulate } from "./simulation.js";
-import {
-  backdrop,
-  sky,
-  trace,
-  ink,
-  histogram,
-  sprite,
-  paint,
-} from "./projection.js";
-import { createHud } from "./hud.js";
+import { backdrop, sky, trace, ink, sprite, paint } from "./projection.js";
 
 const bytesPerDot = 8 * Float32Array.BYTES_PER_ELEMENT;
 const seedWidth = 30;
@@ -46,7 +37,7 @@ function makeSeeds(grains, launchSites) {
 
 export function createRenderer(canvas, grains, launchSites, studies) {
   const gl = canvas.getContext("webgl2", {
-    alpha: false,
+    alpha: true,
     antialias: false,
     depth: false,
     stencil: false,
@@ -85,8 +76,7 @@ export function createRenderer(canvas, grains, launchSites, studies) {
   const background = program(backdrop, sky);
   const contours = program(trace, ink);
   const dots = program(sprite, paint);
-  const density = program(histogram, ink);
-  for (const pass of [simulation, background, contours, dots, density]) {
+  for (const pass of [simulation, background, contours, dots]) {
     if (!gl.getProgramParameter(pass, gl.LINK_STATUS)) {
       const logs = gl
         .getAttachedShaders(pass)
@@ -142,52 +132,24 @@ export function createRenderer(canvas, grains, launchSites, studies) {
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, uniforms);
   const colors = studies.map(({ color }) => rgbChannels(color));
 
-  function texture(width, height, format, channels, type, data) {
-    const map = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, map);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      format,
-      width,
-      height,
-      0,
-      channels,
-      type,
-      data,
-    );
-    return map;
-  }
-  texture(
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.R32F,
     rayGrid.radiusSteps + 1,
     rayGrid.angleSteps + 1,
-    gl.R32F,
+    0,
     gl.RED,
     gl.FLOAT,
     paths,
   );
-  gl.activeTexture(gl.TEXTURE1);
-  const profile = texture(64, 2, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  const plotBuffer = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, plotBuffer);
-  gl.framebufferTexture2D(
-    gl.FRAMEBUFFER,
-    gl.COLOR_ATTACHMENT0,
-    gl.TEXTURE_2D,
-    profile,
-    0,
-  );
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.useProgram(background);
-  gl.uniform1i(gl.getUniformLocation(background, "profile"), 1);
   gl.disable(gl.DITHER);
-  const hud = createHud(studies);
   const thumbnails = new WeakMap();
   let lastCount = 0;
   return {
-    remove: hud.remove,
     snapshot() {
       gl.bindBuffer(gl.COPY_READ_BUFFER, output);
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, origins);
@@ -229,7 +191,6 @@ export function createRenderer(canvas, grains, launchSites, studies) {
         )
           return;
       }
-      const plot = mini ? null : hud.update(index, w, h, view, mix);
       values.set([w, h, unit, particleSize, time, state, view.cy, view.sy]);
       integers.set([index, Number(mini), satelliteDots], 8);
       values[11] = mix;
@@ -240,8 +201,6 @@ export function createRenderer(canvas, grains, launchSites, studies) {
       integers[19] = baseCount;
       values.set([view.inflow, view.cp, view.sp, view.time], 20);
       values[24] = target.width / w;
-      integers[25] = Number(!!plot);
-      if (plot) values.set(plot, 26);
       gl.bindBuffer(gl.UNIFORM_BUFFER, uniforms);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, values);
 
@@ -261,17 +220,6 @@ export function createRenderer(canvas, grains, launchSites, studies) {
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
       gl.disable(gl.RASTERIZER_DISCARD);
 
-      if (plot) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, plotBuffer);
-        gl.viewport(0, 0, 64, 2);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE);
-        gl.useProgram(density);
-        gl.bindVertexArray(particles);
-        gl.drawArraysInstanced(gl.POINTS, 0, count, 2);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      }
       gl.viewport(
         0,
         canvas.height - target.height,

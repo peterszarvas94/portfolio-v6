@@ -14,10 +14,6 @@ const optics =
 const vec3 ice=vec3(.16,.82,1.);
 const vec3 copper=vec3(1.,.43,.12);
 float scope() {return min(v.size.x,v.size.y)*.44;}
-float beam(float y) {
-  float d=y/scope()-.86*sin(v.clockTime*.72);
-  return exp2(-560.*d*d);
-}
 `;
 
 // Use the same model axes as the point generators, including the baked-in tilts.
@@ -104,7 +100,7 @@ void main() {
   if(v.scene==5 && p.z<0. && length(p.xy)<${sun.size}) strength=0.;
   float trail=pow(max(0.,cos(a+f*1.7+v.clockTime*1.3)),28.);
   p.xy*=v.unit;
-  strength*=clamp(.65+.38*p.z,.24,1.)+.95*trail+beam(p.y);
+  strength*=clamp(.65+.38*p.z,.24,1.)+.95*trail;
   gl_Position=vec4(p.xy/v.size*vec2(2,-2),0,1);
   light=vec4(tint*strength*v.density*smoothstep(.55,1.,v.morph),0.);
 }
@@ -132,13 +128,11 @@ void main() {
     light=vec4(.35,.8,1,position.z>.9?.68:.32);
   } else {
     if(!v.mini) {
-      float scan=beam(xy.y);
-      light.rgb=mix(light.rgb,vec3(.33,1.,1.),scan*.8);
-      size*=clamp(scope()/220.,.59,1.52)*(1.+scan*.31);
-      light.a*=.84+.7*scan+.16*sin(xy.y*1.8-v.clockTime*2.);
+      size*=clamp(scope()/220.,.59,1.52);
+      light.a*=.84+.16*sin(xy.y*1.8-v.clockTime*2.);
       float transition=4.*v.morph*(1.-v.morph);
       float row=sin(floor(xy.y*.5)*77.);
-      xy.x+=row*(3.*scan+transition*scope()*.05);
+      xy.x+=row*transition*scope()*.05;
       light.rgb=mix(light.rgb,row<0.?vec3(.68,.4,1.):ice,transition*.65);
     } else light.a*=clamp(v.size.x/250.,.3,.7);
     size*=7.;
@@ -161,22 +155,6 @@ void main() {
 }
 `;
 
-// Blend one pixel per projected point into each axis of a 64 x 2 texture.
-// Spread counts over four channels to limit saturation without float blending.
-export const histogram =
-  view +
-  `
-layout(location=0) in vec4 position;
-layout(location=1) in vec4 tint;
-out vec4 light;
-void main() {
-  float bin=floor(32.+position[gl_InstanceID]*64./v.size.y);
-  gl_Position=vec4((bin+.5)/32.-1.,float(gl_InstanceID)-.5,0,1);
-  gl_PointSize=1.;
-  light=vec4(0);
-  light[gl_VertexID%4]=round(4.*tint.a)/255.;
-}
-`;
 export const ink = `#version 300 es
 precision highp float;
 in vec4 light;
@@ -196,25 +174,7 @@ export const sky =
   optics +
   `
 in vec2 uv;
-uniform highp sampler2D profile;
 out vec4 pixel;
-vec3 emitter(vec2 p,float scale) {
-  float height=.87-p.y, x=abs(p.x);
-  vec2 q=vec2(p.x,height*6.);
-  float r=length(q), angle=atan(q.y,q.x+.00001);
-  float spoke=cos(96.*angle+v.clockTime*2.);
-  float rotor=sin(5.*angle-v.clockTime*1.5);
-  float rim=abs(r-.67)*scale, band=abs(r-.58)*scale;
-  float light=.4/(1.+rim*.72)+.76/(1.+band*band*.25);
-  light+=.5*smoothstep(-.1,.2,rotor)*(1.-smoothstep(.004,.022,abs(r-.62)));
-  light+=.46*smoothstep(-.4,.6,spoke)*(1.-smoothstep(.01,.028,abs(r-.72)));
-  light+=.32*exp2(-r*r*6.)+.29*exp2(-18.*r*r)*cos(34.*r-v.clockTime*2.);
-  float shaft=x/(.57+.52*max(height,0.));
-  float streak=.5+.24*sin(67.*shaft+v.clockTime)+.26*cos(123.*shaft-v.clockTime*.8);
-  light+=smoothstep(-.05,.08,height)*exp2(-3.2*max(height,0.))*(1.-smoothstep(.68,1.,shaft))*(.065+.14*streak);
-  light+=.32*exp2(-1200.*height*height-3.*x*x);
-  return (ice*.8+.2*v.accent)*light;
-}
 void main() {
   vec2 xy=uv*v.size;
   float d=length(xy)/v.unit;
@@ -222,24 +182,21 @@ void main() {
     pixel=vec4(vec3(.02,.04,.055)+v.accent*.08*saturate(1.-d*.6),1.);
     return;
   }
-  float scale=scope();
-  vec2 p=xy/scale;
-  float r=length(p), t=v.clockTime;
+  vec2 p=xy/scope();
+  float r=length(p);
   float fade=smoothstep(.45,1.,v.morph);
-  vec2 grid=abs(fract(xy/42.+.5)-.5)*42.;
-  float line=1.-smoothstep(.1,.85,min(grid.x,grid.y));
-  vec3 c=vec3(.009,.028,.048)+ice*(.026*line+.045*exp2(-r*r));
+  // Let the CSS grid show through the glow, except inside the horizon.
+  float shadow=0.;
+  vec3 c=ice*.045*exp2(-r*r);
   c+=mix(ice,v.accent,.45)*.087*exp2(-2.2*d*d);
-  c+=emitter(p,scale);
-  float scan=abs(p.y-.86*sin(t*.72))*scale;
-  c+=ice*(.06*beam(xy.y)+.24/(1.+scan*scan))*exp2(-1.65*p.x*p.x);
   if(v.scene==0) {
     float rim=(d-2.598*ringRadius())*v.unit;
-    c*=mix(1.,smoothstep(-3.,3.,rim),fade);
+    shadow=fade*(1.-smoothstep(-3.,3.,rim));
+    c*=1.-shadow;
     c+=fade*(copper*(.58*exp2(-abs(rim)*.13)+.18*exp2(-abs(rim)*.032))
       +vec3(1.,.88,.55)*exp2(-rim*rim*.6));
     vec2 flare=xy-vec2(2.6,-.4)*ringRadius()*v.unit;
-    c+=fade*copper*exp2(-abs(flare.x)*.018-abs(flare.y)*.65)*(.6+.25*sin(t*1.6));
+    c+=fade*copper*exp2(-abs(flare.x)*.018-abs(flare.y)*.65)*(.6+.25*sin(v.clockTime*1.6));
   }
   if(v.scene==2) {
     float limb=abs(d-1.)*v.unit;
@@ -247,18 +204,7 @@ void main() {
   }
   if(v.scene==5) c+=fade*copper*.76*exp2(-4.2*d*d);
   float scanline=.94+.06*cos(xy.y*2.1);
-  c=mix(c*scanline,vec3(.02,.043,.063),.88*smoothstep(.95,1.85,r));
-  if(v.plot) {
-    vec2 graph=xy+v.size*.5-v.plotCenter;
-    if(abs(graph.x)<64. && abs(graph.y)<40.) {
-      ivec2 bin=ivec2((graph.x+64.)*.5,graph.y>0.?1.:0.);
-      float amplitude=log2(1.+dot(texelFetch(profile,bin,0),vec4(255./16.)))*6.;
-      float gap=amplitude-abs(graph.y);
-      vec3 tint=graph.y>0.?v.accent:ice;
-      float bar=.48+.22*cos(tau*.5*graph.x);
-      c+=tint*(bar*saturate(gap)+.78*exp2(-gap*gap));
-    }
-  }
-  pixel=vec4(c,1.);
+  c*=scanline*(1.-.88*smoothstep(.95,1.85,r));
+  pixel=vec4(c,max(shadow,max(c.r,max(c.g,c.b))));
 }
 `;

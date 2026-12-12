@@ -165,7 +165,6 @@ function draw(canvas, index, time, alternate, mini = false) {
   const rs = lens.radius * (1 + lens.strengthGain * state);
   const fade = Math.max(0, (mix - 0.72) / 0.28);
   const view = {
-    yaw,
     cy: Math.cos(yaw),
     sy: Math.sin(yaw),
     cp: Math.cos(tilt),
@@ -503,7 +502,6 @@ function redraw() {
 const canvas = $("#scene");
 function unavailable() {
   cancelAnimationFrame(frame);
-  gpu?.remove();
   gpu = null;
   painted = morphing = false;
   $(".stage").classList.add("unavailable");
