@@ -96,8 +96,21 @@ footer {
   display: flex;
   align-items: center;
 }
-.scene-loader {
+.scene-loader,
+.scene-error,
+.stage.unavailable :is(#scene, #scene-mode, #motion, .zoom-hud, .registration),
+.stage.unavailable:not([data-full]) #expand,
+.stage.unavailable ~ nav .thumb {
   display: none;
+}
+.stage.unavailable .scene-error {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--muted);
+  font:
+    12px OpenMono,
+    monospace;
 }
 .scene-loading .scene-loader {
   position: absolute;

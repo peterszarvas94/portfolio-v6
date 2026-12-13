@@ -25,7 +25,7 @@ const links = [
   route(31, 30, 73, 19),
 ];
 
-export function accentDots(draw, scene, view, sites, grains) {
+export function accentDots(scene, view, sites, grains) {
   const { time, state, detail, cy, sy, cp, sp, unit, fade, rs, satelliteTime } =
     view;
   let count = 0;
@@ -36,10 +36,6 @@ export function accentDots(draw, scene, view, sites, grains) {
   function dot(x, y, hex, alpha, size = 1) {
     alpha *= fade;
     if (alpha < 0.02) return;
-    if (draw) {
-      draw(x, y, hex, alpha, size);
-      return;
-    }
     const i = count++ * 8;
     accents[i] = x * unit;
     accents[i + 1] = y * unit;

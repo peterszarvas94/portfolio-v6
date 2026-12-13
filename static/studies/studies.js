@@ -1,22 +1,6 @@
-import {
-  horizon,
-  diskColor,
-  library,
-  gravity,
-  globe,
-  satellitePoint,
-  waveform,
-  chip,
-  chipCenter,
-} from "./forms.js";
-import {
-  palette,
-  satellites,
-  lens,
-  starCount,
-  circuit,
-} from "./scene-settings.js";
-import { imageRadius } from "./schwarzschild.js";
+import { globe, chipCenter } from "./forms.js";
+import { createRenderer } from "./webgl.js";
+import { palette, satellites, lens, circuit } from "./scene-settings.js";
 import { setupFullscreen } from "./fullscreen.js";
 import { accentDots } from "./accents.js";
 
@@ -42,7 +26,7 @@ const studies = [
     slug: "event-horizon",
     name: "About",
     type: "Schwarzschild lens",
-    form: horizon,
+    pitch: -0.12,
     color: "#c7b9a2",
     action: ["Pull", "Orbit"],
     modes: ["Orbiting", "Feeding"],
@@ -51,7 +35,6 @@ const studies = [
     slug: "gravity",
     name: "Projects",
     type: "Gravity well",
-    form: gravity,
     color: "#ffa463",
     action: ["Loosen", "Gather"],
     modes: ["Gathered", "Loose"],
@@ -60,7 +43,6 @@ const studies = [
     slug: "relay",
     name: "Open Source",
     type: "Orbital atlas",
-    form: globe,
     color: palette.ocean,
     action: ["Launch", "Recall"],
     modes: ["Atlas", "Satellites"],
@@ -69,7 +51,6 @@ const studies = [
     slug: "echo",
     name: "Experience",
     type: "Wave field",
-    form: waveform,
     color: "#c29bff",
     action: ["Harmonize", "Release"],
     modes: ["Free waves", "Harmonic"],
@@ -78,7 +59,6 @@ const studies = [
     slug: "chip",
     name: "Lab",
     type: "Exploded chip",
-    form: chip,
     color: "#b6e89a",
     action: ["Assemble", "Separate"],
     modes: ["Exploded", "Assembled"],
@@ -87,7 +67,6 @@ const studies = [
     slug: "library",
     name: "Library",
     type: "Solar nebula",
-    form: library,
     color: palette.atlasIce,
     pitch: -0.65,
     action: ["Form", "Disperse"],
@@ -115,19 +94,16 @@ const launchSites = [];
 for (let start = 0; start < grains.length; start += satellites.stride) {
   const end = Math.min(start + satellites.stride, grains.length);
   for (let i = start; i < end; i++) {
-    // Choose a land point visible at base detail in both renderers.
+    // Choose a land point visible at base detail.
     if (i % 8 < 4 && globe(grains[i], i)[3] > 0) {
       launchSites.push(i);
       break;
     }
   }
 }
-const satelliteDots = launchSites.length * 8;
 let gpu = null;
-const stars = grains.slice(0, starCount);
 const number = (i) => String(i + 1).padStart(2, "0");
-const positions = new Float32Array((grains.length + satelliteDots) * 3);
-let origin = null,
+let morphing = false,
   morphStart = 0,
   morphDuration = 0.8,
   painted = false;
@@ -142,41 +118,19 @@ let chipCycle = 0;
 function actionBlend() {
   const target = Number(alternate);
   if (paused) return target;
-  const duration = studies[index].form === globe ? 1.6 : 0.8;
+  const duration = studies[index].slug === "relay" ? 1.6 : 0.8;
   const progress = Math.min(1, (time - blendStart) / duration);
   return (
     blendFrom + (target - blendFrom) * progress * progress * (3 - 2 * progress)
   );
 }
 
-// Keep all 128 gradient shades and the solid scene colors on one texture.
-const atlas = document.createElement("canvas");
-atlas.width = 16 * 160;
-atlas.height = 16;
-const sphereSprites = new Map();
-function sphereSprite(color) {
-  if (sphereSprites.has(color)) return sphereSprites.get(color);
-  const sprite = sphereSprites.size * 16;
-  const ctx = atlas.getContext("2d");
-  ctx.setTransform(1, 0, 0, 1, sprite, 0);
-  const light = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
-  light.addColorStop(0, "#fff");
-  light.addColorStop(0.5, color);
-  light.addColorStop(0.68, color);
-  light.addColorStop(1, "transparent");
-  ctx.fillStyle = light;
-  ctx.beginPath();
-  ctx.arc(8, 8, 8, 0, tau);
-  ctx.fill();
-  sphereSprites.set(color, sprite);
-  return sprite;
-}
-
 function draw(canvas, index, time, alternate, mini = false) {
+  if (!gpu) return;
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
   if (!w || !h) return;
-  const vortex = studies[index].form === horizon;
+  const vortex = studies[index].slug === "event-horizon";
   const ratio = devicePixelRatio;
   if (
     canvas.width !== Math.round(w * ratio) ||
@@ -190,27 +144,20 @@ function draw(canvas, index, time, alternate, mini = false) {
     Math.min(w / 3.5, h / (vortex ? 3.5 : mini ? 2.45 : 2.9)) *
     (mini ? 1 : zoom);
   const progress =
-    mini || !origin ? 1 : Math.min(1, (time - morphStart) / morphDuration);
+    mini || !morphing ? 1 : Math.min(1, (time - morphStart) / morphDuration);
   const mix = progress * progress * (3 - 2 * progress);
   const yaw = mini ? 0 : angle;
-  const tilt = mini ? (study.pitch ?? (vortex ? -0.12 : 0)) : pitch;
+  const tilt = mini ? (study.pitch ?? 0) : pitch;
   const state =
-    !mini &&
-    (vortex ||
-      study.form === globe ||
-      study.form === waveform ||
-      study.form === chip ||
-      study.form === library)
-      ? actionBlend()
-      : Number(alternate);
-  const center = study.form === chip ? chipCenter(yaw, tilt, state) : [0, 0];
+    mini || study.slug === "gravity" ? Number(alternate) : actionBlend();
+  const center = study.slug === "chip" ? chipCenter(yaw, tilt, state) : [0, 0];
   // Negative phase keeps every trace dark until both plates make contact.
   const clock =
-    study.form === chip
+    study.slug === "chip"
       ? alternate && state === 1
         ? chipCycle
         : -1
-      : study.form === globe
+      : study.slug === "relay"
         ? satelliteTime
         : time;
   const particleSize = mini ? 1 : 1.9;
@@ -218,7 +165,6 @@ function draw(canvas, index, time, alternate, mini = false) {
   const rs = lens.radius * (1 + lens.strengthGain * state);
   const fade = Math.max(0, (mix - 0.72) / 0.28);
   const view = {
-    yaw,
     cy: Math.cos(yaw),
     sy: Math.sin(yaw),
     cp: Math.cos(tilt),
@@ -233,205 +179,26 @@ function draw(canvas, index, time, alternate, mini = false) {
     inflow: mini ? 0 : inflow,
     sunTime: mini ? 0 : sunTime,
     satelliteTime,
-    interference:
-      study.form === waveform ? Math.max(0, Math.cos(0.42 * time)) ** 6 : 0,
   };
-  const accents = (paint) =>
-    mini || !fade
-      ? 0
-      : accentDots(paint, study.slug, view, launchSites, grains);
-  if (gpu) {
-    gpu.draw(canvas, {
-      accentCount: accents(null),
-      w,
-      h,
-      unit,
-      particleSize,
-      detail,
-      index,
-      time: clock,
-      state,
-      view,
-      mini,
-      mix,
-      center,
-    });
-    if (!mini) {
-      painted = true;
-      if (progress === 1) origin = null;
-    }
-    return;
-  }
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  const accent = study.color;
-  const rim = 2.598 * rs;
-  for (const [a, b, size] of stars) {
-    ctx.globalAlpha = size > 0.9 ? 0.6 : 0.32;
-    let x = (a / tau) * w,
-      y = (b / tau) * h;
-    if (vortex) {
-      const dx = x - w / 2,
-        dy = y - h / 2,
-        r2 = Math.max(1, dx * dx + dy * dy);
-      const warp =
-        0.5 * (Math.sqrt(1 + (4 * (rim * unit) ** 2) / r2) - 1) * mix;
-      x += dx * warp;
-      y += dy * warp;
-    }
-    ctx.drawImage(atlas, sphereSprite("#96ada6"), 0, 0, 16, 16, x, y, 1, 1);
-  }
-  ctx.globalAlpha = 1;
-  const diameter = particleSize / unit;
-  ctx.translate(w / 2, h / 2);
-  ctx.scale(unit, unit);
-  const haze = ctx.createRadialGradient(0, 0, 0.03, 0, 0, 1.7);
-  haze.addColorStop(0, accent + "18");
-  haze.addColorStop(1, accent + "00");
-  ctx.fillStyle = haze;
-  ctx.fillRect(-2, -2, 4, 4);
-  function paint(x, y, color, opacity, scale) {
-    const size = diameter * scale;
-    ctx.globalAlpha = opacity;
-    ctx.drawImage(
-      atlas,
-      sphereSprite(color),
-      0,
-      16,
-      16,
-      x - size / 2,
-      y - size / 2,
-      size,
-      size,
-    );
-  }
-  accents(paint);
-  const { cy, sy, cp, sp } = view;
-  const count = grains.length + (mini ? 0 : satelliteDots);
-  let priorOrbit;
-  for (let i = 0; i < count; i++) {
-    const satellite = i >= grains.length;
-    const seedIndex = satellite
-      ? launchSites[Math.floor((i - grains.length) / 8)]
-      : i;
-    // Keep complete groups of four so the secondary lens images and chip edges survive.
-    let visibility = satellite
-      ? Number(study.form === globe) * Math.min(1, state * 12)
-      : i % 8 < 4
-        ? 1
-        : Math.min(1, Math.max(0, detail * 2 - grains[i - (i % 4)][1] / tau));
-    const offset = i * 3;
-    if (!visibility && !(mix < 1 && origin[offset + 2])) {
-      if (!mini) positions[offset + 2] = 0;
-      continue;
-    }
-    if (mini && grains[i][3] < 0.5) continue;
-    const grain = grains[seedIndex],
-      light = grain[3];
-    const secondary = !satellite && vortex && i % 4 === 3;
-    const point =
-      secondary && !mini
-        ? priorOrbit
-        : satellite
-          ? satellitePoint(
-              grain,
-              globe(grain, seedIndex),
-              i % 8,
-              satelliteTime,
-              state,
-            )
-          : study.form(
-              secondary ? grains[i - 1] : grain,
-              i,
-              clock,
-              state,
-              view,
-            );
-    if (vortex && !satellite) priorOrbit = point;
-    const [px, py, pz, shade, tint, airborne, alpha = 1] = point;
-    const depth = pz * cy - px * sy;
-    let x = px * cy + pz * sy - center[0];
-    let y = py * cp - depth * sp - center[1];
-    const cameraDepth = depth * cp + py * sp;
-    let z = shade + 0.55 * cameraDepth;
-    let color = tint;
-    if (study.form === globe && !satellite) {
-      const sun = -0.82 * x - 0.38 * y + 0.3 * cameraDepth;
-      const day = Math.max(0, Math.min(1, (sun + 0.22) / 0.38));
-      const city = shade > 0 && light > 0.75 - 0.18 * detail;
-      visibility *=
-        (city ? 1 : 0.13 + 0.87 * day) *
-        Math.max(0, Math.min(1, (cameraDepth + 0.18) / 0.24));
-      if (city) {
-        if (day < 0.5) color = palette.city;
-        z += 1 - day;
-      }
-    }
-    if (vortex) {
-      // Project the orbital tangent onto the viewing direction.
-      const shift = (x * cp) / Math.sqrt(px * px + pz * pz);
-      color = diskColor(tint + 0.19 * shift);
-      z += 0.44 * shift;
-      const separation = Math.sqrt(x * x + y * y);
-      const sourceAngle = Math.atan2(separation, cameraDepth);
-      // An aligned, strongly bent image sweeps around the rim faster than
-      // a single point can resolve. Feather that crossing during infall.
-      if (state && (secondary || cameraDepth < 0)) {
-        const alignment = Math.min(
-          1,
-          Math.sin(sourceAngle) / lens.crossingWidth,
-        );
-        visibility *= 1 - state * (1 - alignment * alignment) ** 2;
-      }
-      const sweep = secondary ? tau - sourceAngle : sourceAngle;
-      const impact = imageRadius(
-        Math.sqrt(separation * separation + cameraDepth * cameraDepth),
-        sweep,
-        rs,
-      );
-      const scale = (secondary ? -impact : impact) / Math.max(separation, 1e-8);
-      x *= scale;
-      y *= scale;
-      if (secondary) z -= 0.75;
-      const screenX = x * 0.988 + y * 0.155;
-      y = y * 0.988 - x * 0.155;
-      x = screenX;
-    }
-    let opacity =
-      airborne && cameraDepth < 0 && x * x + y * y < 1
-        ? 0
-        : Math.min(1, Math.max(0.09, 0.43 + 0.45 * z + 0.23 * light)) *
-          visibility *
-          alpha;
-    if (mix < 1) {
-      const startX = origin[offset] / unit;
-      const startY = origin[offset + 1] / unit;
-      const dx = x - startX,
-        dy = y - startY;
-      const bend = (0.48 + 0.65 * grain[2]) * mix * (1 - mix);
-      x = startX + dx * mix - dy * bend;
-      y = startY + dy * mix + dx * bend;
-      opacity = origin[offset + 2] + (opacity - origin[offset + 2]) * mix;
-    }
-    if (!mini) {
-      positions[offset] = x * unit;
-      positions[offset + 1] = y * unit;
-      positions[offset + 2] = opacity;
-    }
-    if (!opacity) continue;
-    paint(
-      x,
-      y,
-      color ?? (light > 0.91 ? palette.highlight : accent),
-      opacity,
-      mini ? 1 : 1.08 + 0.22 * cameraDepth + 0.12 * light,
-    );
-  }
-  ctx.globalAlpha = 1;
+  gpu.draw(canvas, {
+    accentCount:
+      mini || !fade ? 0 : accentDots(study.slug, view, launchSites, grains),
+    w,
+    h,
+    unit,
+    particleSize,
+    detail,
+    index,
+    time: clock,
+    state,
+    view,
+    mini,
+    mix,
+    center,
+  });
   if (!mini) {
     painted = true;
-    if (progress === 1) origin = null;
+    if (progress === 1) morphing = false;
   }
 }
 
@@ -470,30 +237,29 @@ function render() {
   draw($("#scene"), index, time, alternate);
 }
 function animate(now) {
-  if (gpu || now - last >= 33) {
-    if (last) {
-      const elapsed = Math.min(now - last, 100) / 1000;
-      if (studies[index].form === globe && alternate && actionBlend() === 1)
-        satelliteTime += elapsed;
-      if (studies[index].form === chip && alternate && actionBlend() === 1)
-        chipCycle = (chipCycle + elapsed * circuit.speed) % 1;
-      if (studies[index].form === horizon && alternate)
-        inflow += (elapsed * actionBlend()) / lens.feedingPeriod;
-      time += elapsed;
-      // Dragging holds the stellar surface and its flares, not the orbits.
-      if (!drag || studies[index].form !== library) sunTime += elapsed;
-      if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
-    }
-    last = now;
-    render();
+  if (last) {
+    const { slug } = studies[index];
+    const elapsed = Math.min(now - last, 100) / 1000;
+    if (slug === "relay" && alternate && actionBlend() === 1)
+      satelliteTime += elapsed;
+    if (slug === "chip" && alternate && actionBlend() === 1)
+      chipCycle = (chipCycle + elapsed * circuit.speed) % 1;
+    if (slug === "event-horizon" && alternate)
+      inflow += (elapsed * actionBlend()) / lens.feedingPeriod;
+    time += elapsed;
+    // Dragging holds the stellar surface and its flares, not the orbits.
+    if (!drag || slug !== "library") sunTime += elapsed;
+    if (!drag) angle = (angle + elapsed * (index === 0 ? 0.065 : 0.15)) % tau;
   }
+  last = now;
+  render();
   frame = requestAnimationFrame(animate);
 }
 function motion() {
   cancelAnimationFrame(frame);
   last = 0;
   if (paused) {
-    origin = null;
+    morphing = false;
     blendFrom = Number(alternate);
     render();
   }
@@ -501,7 +267,8 @@ function motion() {
   motionButton.title = paused ? "Play" : "Pause";
   motionButton.setAttribute("aria-label", motionButton.title);
   motionButton.classList.toggle("paused", paused);
-  if (!paused && !document.hidden) frame = requestAnimationFrame(animate);
+  if (gpu && !paused && !document.hidden)
+    frame = requestAnimationFrame(animate);
 }
 function select() {
   beginMorph();
@@ -531,7 +298,7 @@ function select() {
   const canonical = document.querySelector('link[rel="canonical"]');
   canonical.href = new URL(url.pathname, canonical.href).href;
   blendFrom = 0;
-  pitch = study.pitch ?? (study.form === horizon ? -0.12 : 0);
+  pitch = study.pitch ?? 0;
   drag = null;
   document.documentElement.style.setProperty("--accent", study.color);
   $("#type").textContent =
@@ -556,36 +323,18 @@ function controls() {
   render();
 }
 function beginMorph(duration = 0.8) {
-  origin = null;
-  if (painted && !paused) {
-    if (gpu) {
-      gpu.snapshot();
-      origin = true;
-    } else origin = positions.slice();
-  }
+  morphing = painted && !paused;
+  if (morphing) gpu.snapshot();
   morphStart = time;
   morphDuration = duration;
 }
-if (navigator.gpu) {
-  try {
-    const { createRenderer } = await import("./gpu.js");
-    gpu = await createRenderer(grains, launchSites, studies, fallback);
-  } catch (error) {
-    console.warn("WebGPU initialization failed:", error);
-  }
-}
 function toggleAction() {
-  if (
-    studies[index].form === globe ||
-    studies[index].form === horizon ||
-    studies[index].form === library ||
-    studies[index].form === waveform ||
-    studies[index].form === chip
-  ) {
+  const { slug } = studies[index];
+  if (slug !== "gravity") {
     blendFrom = actionBlend();
-    if (studies[index].form === chip) chipCycle = 0;
-    if (studies[index].form === globe && blendFrom === 0) satelliteTime = 0;
-    if (studies[index].form === horizon && blendFrom === 0) inflow = 0;
+    if (slug === "chip") chipCycle = 0;
+    if (slug === "relay" && blendFrom === 0) satelliteTime = 0;
+    if (slug === "event-horizon" && blendFrom === 0) inflow = 0;
     blendStart = time;
   } else beginMorph();
   alternate = !alternate;
@@ -675,7 +424,7 @@ scene.onpointermove = (e) => {
     return;
   }
   if (!drag || drag.id !== e.pointerId) return;
-  origin = null;
+  morphing = false;
   angle = drag.angle + (e.clientX - drag.x) * 0.009;
   pitch = Math.max(
     -Math.PI / 2,
@@ -745,27 +494,45 @@ addEventListener("popstate", () => {
 });
 document.addEventListener("visibilitychange", motion);
 function redraw() {
-  render();
   cards.forEach((card, i) =>
     draw(card.querySelector("canvas"), i, 0, false, true),
   );
+  render();
 }
-function fallback(reason) {
-  console.warn("Using Canvas 2D:", reason);
+const canvas = $("#scene");
+function unavailable() {
+  cancelAnimationFrame(frame);
   gpu = null;
-  origin = null;
-  painted = false;
-  for (const canvas of document.querySelectorAll("canvas"))
-    canvas.replaceWith(canvas.cloneNode(false));
-  redraw();
+  painted = morphing = false;
+  $(".stage").classList.add("unavailable");
 }
+function initialize() {
+  try {
+    gpu = createRenderer(canvas, grains, launchSites, studies);
+    $(".stage").classList.remove("unavailable");
+  } catch (error) {
+    console.warn("WebGL2 initialization failed:", error);
+    unavailable();
+  }
+}
+canvas.addEventListener("webglcontextlost", (event) => {
+  event.preventDefault();
+  unavailable();
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  initialize();
+  redraw();
+  motion();
+});
+initialize();
 new ResizeObserver(redraw).observe(document.body);
 new ResizeObserver(render).observe($(".field"));
 setupFullscreen($(".stage"), (duration) => {
   pointers.clear();
   pinch = null;
   drag = null;
-  if (duration && studies[index].form === horizon && alternate) origin = null;
+  if (duration && studies[index].slug === "event-horizon" && alternate)
+    morphing = false;
   else if (duration) beginMorph(duration / 1000);
   setZoom(1, !duration);
 });

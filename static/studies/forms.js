@@ -1,14 +1,8 @@
-import {
-  palette,
-  lens,
-  circuit,
-  solarCoreFraction,
-  rgbChannels,
-} from "./scene-settings.js";
+import { palette, circuit, solarCoreFraction } from "./scene-settings.js";
 
 const tau = 2 * Math.PI;
 export const sun = { orbit: 0, size: 0.3, phase: 0, speed: 0.11 };
-const solarBodies = [
+export const solarBodies = [
   sun,
   { orbit: 0.55, size: 0.026, phase: 0.5, speed: 0.76 },
   { orbit: 1.04, size: 0.094, phase: -0.06, speed: 0.32 },
@@ -61,119 +55,6 @@ export function solarSeed(grain) {
   solarSeeds.set(grain, seed);
   return seed;
 }
-export function library(grain, i, orbitTime, progress, view) {
-  const { cloud, body } = solarSeed(grain);
-  const t = grain[3] < solarCoreFraction ? view.sunTime : orbitTime;
-  const angle =
-    body[3] - t * cloud[3] + cloud[2] + (body[2] - cloud[2]) * progress;
-  const radius = cloud[0] + (body[0] - cloud[0]) * progress;
-  const y = cloud[1] + (body[1] - cloud[1]) * progress;
-  if (grain[3] < solarCoreFraction) {
-    const cell = Math.sin(13 * body[2] + t + 3 * Math.sin(38 * y - 0.7 * t));
-    const scale = 1 + 0.031 * cell;
-    return [
-      scale * radius * Math.cos(angle),
-      scale * y,
-      scale * radius * Math.sin(angle),
-      0.42 + 0.5 * cell,
-      cell > 0.5 ? palette.diskHot : cell > -0.5 ? palette.sun : palette.corona,
-    ];
-  }
-  const belt = grain[1] > 5.3;
-  const ring = grain[3] >= 0.73 && grain[3] < 0.92 && grain[1] < 2.1;
-  let sunward = 0,
-    visible = 1;
-  if (progress && !belt && !ring) {
-    // Hide the far hemisphere so the star-facing crescent reads in projection.
-    const latitude = 2 * grain[2] - 1;
-    const reach = Math.sqrt(1 - latitude * latitude);
-    const facing =
-      reach * Math.sin(grain[0] + body[3] - t * cloud[3] - view.yaw) * view.cp +
-      latitude * view.sp;
-    visible -= progress * Math.max(0, Math.min(1, -facing * 6));
-    sunward = -Math.cos(grain[0]) * reach * progress;
-  }
-  return [
-    radius * Math.cos(angle),
-    y,
-    radius * Math.sin(angle),
-    grain[3] * 0.35 + sunward,
-    sunward > 0.45 ? palette.diskHot : palette.atlasIce,
-    false,
-    belt
-      ? 0.36
-      : (0.65 + 0.35 * progress) *
-        visible *
-        Math.max(0.09, Math.min(1, 1 + 3 * sunward)),
-  ];
-}
-// Quantize only the Canvas sprites so the color cache stays bounded.
-function ramp(...colors) {
-  const stops = colors.map(rgbChannels);
-  const shades = Array.from({ length: 64 }, (_, i) => {
-    const p = (i / 63) * (stops.length - 1);
-    const j = Math.min(stops.length - 2, Math.floor(p));
-    return `rgb(${stops[j].map((c, k) => Math.round(255 * (c + (stops[j + 1][k] - c) * (p - j)))).join(",")})`;
-  });
-  return (t) => shades[Math.round(Math.max(0, Math.min(1, t)) * 63)];
-}
-export const diskColor = ramp(
-  palette.diskEdge,
-  palette.diskCool,
-  palette.diskWarm,
-  palette.diskHot,
-);
-const waveColor = ramp(
-  palette.waveTrough,
-  palette.waveMiddle,
-  palette.waveCrest,
-);
-
-export function horizon([a, b, r, light], i, t, strength, { inflow }) {
-  const start = 3 * lens.radius + 1.18 * r ** 1.6;
-  const rim = 1.6 + 0.04 * light;
-  const span = rim - lens.radius;
-  const initialAge = Math.sqrt((rim - start) / span);
-  // One trip accelerates from the rim to the horizon. Leave a dark interval
-  // after capture before reusing the grain for an arrival at another azimuth.
-  // Switch each grain between the feeding disk and its original orbit while
-  // it is faded out. Neither trajectory ever has to run backward.
-  const handoff = strength - (0.12 + (0.76 * b) / tau);
-  const travel = handoff > 0 ? inflow : 0;
-  const clock = initialAge + travel * (0.65 + 0.95 * light);
-  const trip = Math.floor(clock / 1.07);
-  const age = Math.min(1, clock - trip * 1.07);
-  const advance = (age - initialAge) * (age + initialAge);
-  const radius = trip ? rim - span * age ** 2 : start - span * advance;
-  const band = trip
-    ? Math.max(0, 1 - age ** 2)
-    : Math.max(0, r - (span * advance) / 1.18);
-  const phase = trip
-    ? (Math.floor((a / tau) * 3) * tau) / 3 +
-      0.65 * Math.sin(b) +
-      trip * 2.4 +
-      t * 0.18 +
-      7 * age ** 2
-    : a + (t * 0.12) / start ** 1.5 + 7 * advance;
-  const ripple = Math.sin(phase * 3 - 13 * radius - t * 0.09);
-  const lane = Math.sin(38 * radius + phase * 2 + 0.6 * ripple);
-  const diskRadius =
-    radius + band * (0.037 * lane + 0.035 * ripple + 0.009 * Math.sin(b));
-  const orbit =
-    diskRadius + strength * lens.radius * lens.strengthGain * (1 - band);
-  const height = 0.014 * Math.sin(b) + 0.01 * ripple;
-  const heat = 1 - band + 0.13 * ripple;
-  return [
-    orbit * Math.cos(phase),
-    height,
-    orbit * Math.sin(phase),
-    heat * 0.55 + light * 0.12,
-    heat,
-    false,
-    Math.min(1, Math.abs(handoff) / 0.12, (1 - age) * 16, trip ? age * 20 : 1),
-  ];
-}
-
 export function gravity([a, b, r, light], i, t, loose) {
   const front = Math.max(0, Math.cos(2 * a - 0.85 * t)) ** 8;
   const pinch = 1 - 0.55 * front;
@@ -345,12 +226,12 @@ const dieTraces = Array.from({ length: 4 }, (_, pin) => {
     [0.39, end],
   ]);
 });
-const chipPlates = [
+export const chipPlates = [
   { width: 1, height: 0.34 },
   { width: 0.46, height: -0.44 },
 ];
-const chipContactHeight = 0.17;
-function chipPosition(x, z, height) {
+export const chipContactHeight = 0.17;
+export function chipPosition(x, z, height) {
   const yaw = 0.68,
     depth = z * Math.cos(yaw) - x * Math.sin(yaw);
   return [
@@ -429,92 +310,6 @@ export function chipPoint([a, b, r], i, assembled) {
   }
   return (layout[i] = [...chipPosition(x, z, height), phase]);
 }
-export function chip(grain, i, cycle, state) {
-  const open = chipPoint(grain, i, false),
-    closed = chipPoint(grain, i, true);
-  const phase = open[3];
-  const pulse =
-    phase < 0 || cycle < phase
-      ? 0
-      : Math.max(0, 1 - (cycle - phase) / circuit.pulseWidth);
-  const glow =
-    phase === -3 && cycle >= circuit.die
-      ? Math.max(0, 1 - (cycle - circuit.die) / 0.32)
-      : 0;
-  const tint =
-    phase === -3
-      ? glow > 0.42
-        ? palette.chipCurrent
-        : palette.chipPackage
-      : phase === -2
-        ? palette.chipPin
-        : phase < 0
-          ? palette.chipBoard
-          : pulse > 0.12
-            ? palette.chipCurrent
-            : palette.chipTrace;
-  return [
-    open[0] + (closed[0] - open[0]) * state,
-    open[1] + (closed[1] - open[1]) * state,
-    open[2] + (closed[2] - open[2]) * state,
-    phase < 0 ? grain[3] * 0.4 + glow : -0.15 + 1.6 * pulse,
-    tint,
-  ];
-}
-
-export function waveform(
-  [a, b, r, light],
-  i,
-  t,
-  harmonized,
-  { detail, cy, sy, interference },
-) {
-  // Give each dot a cell so it can settle into order without crossing the field.
-  const column = i % 85,
-    row = Math.floor(i / 85);
-  const x =
-    ((column + ((1 - harmonized) * a) / tau + harmonized * 0.5) / 85 - 0.5) *
-    2.8;
-  const z =
-    ((row + ((1 - harmonized) * b) / tau + harmonized * 0.5) / 80 - 0.5) * 2.35;
-  let height = 0.24 * Math.sin(6 * x - t) + 0.22 * Math.sin(6 * z - t);
-  if (harmonized < 1) {
-    const drift =
-      Math.sin(2.1 * z + 0.87 * x - 0.29 * t) +
-      0.55 * Math.cos(2.8 * x - 1.4 * z + 0.18 * t);
-    const swell = Math.sin(3.8 * x + 1.7 * z - 0.86 * t + 1.35 * drift);
-    const cross = Math.sin(3.1 * z - 1.6 * x - 0.61 * t - 0.79 * drift);
-    const ripple = Math.cos(6.7 * z + 3.6 * x + 0.72 * t + 1.6 * cross);
-    const freeHeight =
-      (0.22 + 0.055 * drift) * swell + 0.16 * cross + 0.07 * ripple;
-    height = freeHeight + (height - freeHeight) * harmonized;
-  }
-  const slope = Math.cos(6 * x - t) * cy + Math.cos(6 * z - t) * sy;
-  height +=
-    0.065 *
-    interference *
-    Math.sin(9 * x + 1.6 * t) *
-    Math.sin(9 * z - 1.6 * t);
-  const spray = light > 0.94 - 0.05 * detail && height > 0.18;
-  if (spray) height += (height - 0.18) * r * (1 - Math.cos(4 * t + a));
-  const depth = 0.97 * z - 0.24 * x;
-  const crest = height + 0.5;
-  const tint = spray
-    ? palette.waveCrest
-    : height > 0 && Math.abs(slope) > 0.85
-      ? slope > 0
-        ? palette.waveFoam
-        : palette.wavePearl
-      : waveColor(0.42 + height * 1.8);
-  return [
-    0.97 * x + 0.24 * z,
-    0.34 * depth - 0.94 * height,
-    0.94 * depth + 0.34 * height,
-    -0.38 + 1.45 * crest,
-    tint,
-  ];
-}
-
 export function globePoint(lon, lat) {
   const height = Math.sin(lat),
     radius = Math.cos(lat),
@@ -559,23 +354,5 @@ export function satelliteCenter(grain, site, time, lift) {
     radius * (x * forward + z * along),
     radius * y * forward,
     radius * (z * forward - x * along),
-  ];
-}
-export function satellitePoint(grain, site, corner, time, lift) {
-  const [x, y, z] = satelliteCenter(grain, site, time, lift);
-  const spin = 0.55 + grain[2] + time * 0.22;
-  const half = 0.034 * lift;
-  const dx = corner & 1 ? half : -half;
-  const dy = corner & 2 ? half : -half;
-  const dz = corner & 4 ? half : -half;
-  const side = dx * Math.cos(spin) + dz * Math.sin(spin);
-  const depth = dz * Math.cos(spin) - dx * Math.sin(spin);
-  return [
-    x + side,
-    y + dy * 0.91 - depth * 0.41,
-    z + depth * 0.91 + dy * 0.41,
-    1.4,
-    palette.satellite,
-    true,
   ];
 }
